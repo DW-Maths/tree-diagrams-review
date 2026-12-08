@@ -138,6 +138,7 @@ input.frac{width:6.4em}
 .tslot.okc{border:2px solid var(--ok);background:var(--ok-soft)}
 .tslot.badc{border:2px solid var(--bad);background:var(--bad-soft)}
 .dslot.hot{background:var(--accent-soft)}
+.dslot:focus-visible,.tray:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
 .bin{border:1.5px dashed var(--accent);border-radius:12px;padding:10px;display:grid;gap:8px;align-content:start;min-height:130px;min-width:0}
 .bin-h{font-family:var(--f-display);font-weight:800;font-size:1.05rem}
@@ -150,6 +151,7 @@ input.frac{width:6.4em}
 .chip{font:600 1.05rem var(--f-body);letter-spacing:.08em;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
 .chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--surface)}
 .chips.marked .chip.should{border-style:solid;border-color:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
+.chips.marked .chip.wrong{border-color:var(--bad);background:var(--bad-soft);color:var(--ink)}
 .tap-item{display:grid;gap:8px}
 
 /* sock bags */
@@ -384,7 +386,7 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
       </form>
       <ul class="parts-list" id="partsList"></ul>
       <div class="rules">
-        <div class="key"><b>Drag and drop.</b> Drag a card onto a box. On a tablet you can also tap a card, then tap the box. To move a card, drag it somewhere else or back to the tray.</div>
+        <div class="key"><b>Drag and drop.</b> Drag a card onto a box. On a tablet or phone you can also tap a card, then tap the box. To move a card, drag it somewhere else or back to the tray.</div>
         <div class="key"><b>Outcomes.</b> At the end of each branch is an outcome, written first pick then second pick. <span class="ex"><code>GO</code></span> means green then orange. All the outcomes together make the <b>sample space</b>.</div>
         <div class="key"><b>End-of-branch probabilities.</b> Multiply along the branches. <b>Do not simplify these.</b> Example: <span class="fr"><span>8</span><span>10</span></span> × <span class="fr"><span>7</span><span>9</span></span> = <b>56/90</b>.</div>
         <div class="key"><b>Final answers.</b> Add the end-of-branch probabilities you need and write the answer in the first box. If there is a second box, the answer can be simplified: write it in simplest form there. Example: <b>32/90</b> = <b>16/45</b>.</div>
@@ -759,7 +761,7 @@ const PARTS = [
     treeTip: "The branches are filled in for you. Drag each outcome to the end of its branch, then multiply along each branch.",
     qs: [
       { q: "two Heads", a: "1/4", fb: "Two Heads is the HH outcome only: 1/4." },
-      { q: "one Head and one Tail (in any order)", a: "2/4", fb: "HT and TH both have one Head and one Tail: 1/4 + 1/4 = 2/4." },
+      { q: "one Head and one Tail, in any order", a: "2/4", fb: "HT and TH both have one Head and one Tail: 1/4 + 1/4 = 2/4." },
       { q: "at least one Tail", a: "3/4", fb: "Every outcome except HH has a Tail: HT + TH + TT = 1/4 + 1/4 + 1/4 = 3/4." }
     ] },
   { name: "Spinner (biased)", eyebrow: "Biased · with replacement",
@@ -772,8 +774,8 @@ const PARTS = [
     ] }],
     qs: [
       { q: "orange twice", a: "1/25", fb: "Orange twice is the OO outcome: 1/5 × 1/5 = 1/25." },
-      { q: "the same colour twice", a: "17/25", fb: "Same colour means OO or PP: 1/25 + 16/25 = 17/25." },
-      { q: "at least one orange", a: "9/25", fb: "OO + OP + PO = 1/25 + 4/25 + 4/25 = 9/25. Quicker: 25/25 − 16/25 = 9/25." }
+      { q: "the same colour twice", a: "17/25", fb: "Same colour means OO or PP. OO = 1/5 × 1/5 = 1/25 and PP = 4/5 × 4/5 = 16/25, so 1/25 + 16/25 = 17/25." },
+      { q: "at least one orange", a: "9/25", fb: "At least one orange means OO, OP or PO. OO = 1/5 × 1/5 = 1/25, OP = 1/5 × 4/5 = 4/25 and PO = 4/5 × 1/5 = 4/25, so 1/25 + 4/25 + 4/25 = 9/25. Quicker: everything except PP, so 25/25 − 16/25 = 9/25." }
     ] },
   { name: "Socks (without replacement)", eyebrow: "Without replacement",
     ctx: "A drawer contains 8 green socks and 2 orange socks. A sock is chosen at random and <b>not replaced</b> before a second sock is chosen.",
@@ -786,8 +788,8 @@ const PARTS = [
     treeTip: "Use the drawers above. Three cards are not needed.",
     qs: [
       { q: "two orange socks", a: "2/90", fb: "Two orange is the OO outcome: 2/10 × 1/9 = 2/90." },
-      { q: "two socks of different colours", a: "32/90", fb: "Different colours means GO or OG: 16/90 + 16/90 = 32/90." },
-      { q: "green at least once", a: "88/90", fb: "Every outcome except OO has a green: 56/90 + 16/90 + 16/90 = 88/90. Quicker: 90/90 − 2/90 = 88/90." }
+      { q: "two socks of different colours", a: "32/90", fb: "Different colours means GO or OG. GO = 8/10 × 2/9 = 16/90 and OG = 2/10 × 8/9 = 16/90, so 16/90 + 16/90 = 32/90." },
+      { q: "green at least once", a: "88/90", fb: "Every outcome except OO has a green. GG = 8/10 × 7/9 = 56/90, GO = 8/10 × 2/9 = 16/90 and OG = 2/10 × 8/9 = 16/90, so 56/90 + 16/90 + 16/90 = 88/90. Quicker: OO = 2/10 × 1/9 = 2/90, so 90/90 − 2/90 = 88/90." }
     ] },
   { name: "Letters (without replacement)", eyebrow: "Without replacement",
     ctx: "A bag contains 10 counters with the letters of the word <b>STATISTICS</b> written on them. A counter is chosen at random and <b>not replaced</b> before a second counter is chosen.",
@@ -800,7 +802,7 @@ const PARTS = [
     qs: [
       { q: "two vowels", a: "6/90", fb: "Two vowels is the VV outcome: 3/10 × 2/9 = 6/90." },
       { q: "two consonants", a: "42/90", fb: "Two consonants is the CC outcome: 7/10 × 6/9 = 42/90." },
-      { q: "a vowel at least once", a: "48/90", fb: "VV + VC + CV = 6/90 + 21/90 + 21/90 = 48/90. Quicker: 90/90 − 42/90 = 48/90." }
+      { q: "a vowel at least once", a: "48/90", fb: "A vowel at least once means VV, VC or CV. VV = 3/10 × 2/9 = 6/90, VC = 3/10 × 7/9 = 21/90 and CV = 7/10 × 3/9 = 21/90, so 6/90 + 21/90 + 21/90 = 48/90. Quicker: CC = 7/10 × 6/9 = 42/90, so 90/90 − 42/90 = 48/90." }
     ] },
   { name: "Biased coin (decimals)", eyebrow: "Biased · with replacement · decimals",
     ctx: "A biased coin lands on Heads with probability <b>0.7</b>. It is tossed twice.",
@@ -809,7 +811,7 @@ const PARTS = [
     qs: [
       { q: "Tails twice", a: "0.09", fb: "Tails twice is TT: 0.3 × 0.3 = 0.09." },
       { q: "not getting Tails twice", a: "0.91", fb: "Everything except TT: 1 − 0.09 = 0.91." },
-      { q: "Heads exactly once", a: "0.42", fb: "HT or TH: 0.21 + 0.21 = 0.42." }
+      { q: "Heads exactly once", a: "0.42", fb: "Heads exactly once means HT or TH. HT = 0.7 × 0.3 = 0.21 and TH = 0.3 × 0.7 = 0.21, so 0.21 + 0.21 = 0.42." }
     ] },
   { name: "Sweets (mixed)", eyebrow: "With or without replacement?",
     ctx: "A bag contains 4 brown sweets and 6 grey sweets. Sam takes a sweet at random and <b>eats it</b>. Then Sam takes a second sweet at random.",
@@ -827,8 +829,8 @@ const PARTS = [
     treeTip: "Sam eats the first sweet. Does it go back in the bag?",
     qs: [
       { q: "two brown sweets", a: "12/90", fb: "Two brown is BB: 4/10 × 3/9 = 12/90." },
-      { q: "two sweets of different colours", a: "48/90", fb: "BG or GB: 24/90 + 24/90 = 48/90." },
-      { q: "at least one brown sweet", a: "60/90", fb: "Everything except GG: 90/90 − 30/90 = 60/90." }
+      { q: "two sweets of different colours", a: "48/90", fb: "Different colours means BG or GB. BG = 4/10 × 6/9 = 24/90 and GB = 6/10 × 4/9 = 24/90, so 24/90 + 24/90 = 48/90." },
+      { q: "at least one brown sweet", a: "60/90", fb: "At least one brown means every outcome except GG. GG = 6/10 × 5/9 = 30/90, so 90/90 − 30/90 = 60/90." }
     ] }
 ];
 
@@ -939,11 +941,22 @@ function dragSet(part, tray, cards) {
     S.slots[sid] = { el: slotEl, body: body || slotEl, multi: !!multi };
     slotEl.classList.add("dslot"); slotEl.dataset.slot = sid; slotEl.dataset.set = S.uid;
     slotEl.addEventListener("click", e => { if (isLocked(part) || !S.sel || e.target.closest(".card")) return; place(S.sel, sid); });
+    keyDrop(slotEl, () => sid);
   };
   tray.addEventListener("click", e => { if (isLocked(part) || !S.sel || e.target.closest(".card")) return; place(S.sel, null); });
+  // Keyboard: Tab to a box (or back to the tray) and press Enter or Space to put the chosen card there.
+  function keyDrop(node, sidOf) {
+    node.tabIndex = 0;
+    node.addEventListener("keydown", e => {
+      if ((e.key !== "Enter" && e.key !== " ") || e.target.closest(".card") || isLocked(part) || !S.sel) return;
+      e.preventDefault(); const id = S.sel; place(id, sidOf());
+      const b = [...document.querySelectorAll(".card")].find(x => x.dataset.cid === id && x.dataset.set === S.uid); if (b) b.focus();
+    });
+  }
+  keyDrop(tray, () => null);
   function cardEl(c) {
     const cls = "card " + (c.cls || "") + (S.sel === c.id ? " sel" : "") + (S.cardMark ? (S.cardMark(c) ? " okc" : " badc") : "");
-    const b = el("button", { class: cls, type: "button", html: c.html, "aria-label": c.label || c.html.replace(/<[^>]+>/g, " ") });
+    const b = el("button", { class: cls, type: "button", html: c.html, "aria-label": c.label || c.html.replace(/<[^>]+>/g, " "), "data-cid": c.id, "data-set": S.uid });
     dragify(b, {
       part,
       ghost: () => el("div", { class: "card " + (c.cls || ""), html: c.html }),
@@ -1089,7 +1102,11 @@ const BUILD = {
       qEl.appendChild(box);
       const ok = () => chosen.size === it.ans.length && it.ans.every(c => chosen.has(c));
       items.push(reg({ part: p, max: 1, mark: () => ok() ? 1 : 0, answered: () => chosen.size > 0, blanks: () => chosen.size ? [] : [chips],
-        annotate(s) { chips.classList.add("marked"); if (!s) box.appendChild(fbBox(pretty(it.fb) + " The green outlines show the right outcomes.")); } }));
+        annotate(s) {
+          chips.classList.add("marked");
+          let wrong = 0; buttons.forEach(b => { if (chosen.has(b.textContent) && !it.ans.includes(b.textContent)) { b.classList.add("wrong"); wrong++; } });
+          if (!s) box.appendChild(fbBox(pretty(it.fb) + " The green outlines show the right outcomes." + (wrong ? " Red ones should not have been tapped." : "")));
+        } }));
     });
     reg({ part: p, max: 0, mark: () => 0, answered: () => true, annotate() { setMark(qEl, items.reduce((t, q) => t + q.mark(), 0), items.length); } });
   }
@@ -1150,7 +1167,7 @@ PARTS.forEach((P, pi) => {
       boxes.forEach(b => b.el.classList.add(b.ok() ? "okc" : "badc"));
       if (score < boxes.length) {
         const tips = [];
-        if (boxes.some(b => /^[fs]/.test(b.key) && !b.ok())) tips.push(T.decimal ? "Each pair of branches adds to 1." : T.first[0].split("/")[1] !== T.second[0][0].split("/")[1] ? "Without replacement, the second pick has one fewer item in total, and one fewer of the colour already taken." : "With replacement, the second branches are the same as the first.");
+        if (boxes.some(b => /^[fs]/.test(b.key) && !b.ok())) tips.push(T.decimal ? "Each pair of branches adds to 1." : T.first[0].split("/")[1] !== T.second[0][0].split("/")[1] ? "Without replacement, the second pick has one fewer item in total, and one fewer of the kind taken first." : "With replacement, the second branches are the same as the first.");
         if (boxes.some(b => b.key[0] === "o" && !b.ok())) tips.push("Outcomes are first pick then second pick, for example " + D.code[1] + " means " + T.labels[0] + " then " + T.labels[1] + ".");
         if (boxes.some(b => b.key[0] === "p" && !b.ok())) tips.push(`Multiply along the branches. For example ${txt(D.f[0])} × ${txt(D.s[1])} = ${txt(D.leaf[1])}.` + (T.decimal ? "" : " Don't simplify these."));
         tq.appendChild(fbBox(pretty(tips.join(" ")) + "<br>The completed tree is:", buildTree(T, "answers", "").node));
@@ -1275,7 +1292,7 @@ $("checkBtn").addEventListener("click", () => {
   const [s, m] = partScore(p);
   const r = $("res-" + p);
   r.className = "part-result " + (s === m ? "good" : "mixed");
-  r.innerHTML = `<strong>Part ${p}: ${s}/${m} (${pct(s, m)})</strong><span>${s === m ? "All correct. Well done!" : "Read the feedback in the red boxes above, then go to the next part."}</span>`;
+  r.innerHTML = `<strong>Part ${p}: ${s}/${m} (${pct(s, m)})</strong><span>${s === m ? "All correct. Well done!" : "Read the feedback in the red boxes above, then go to the " + (p === NP ? "submit page." : "next part.")}</span>`;
   r.hidden = false;
   sendLive(); // this part's score goes to the teacher's screen
   updateNav();
