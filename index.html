@@ -1,0 +1,1485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree Diagrams Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,600;1,500&display=swap">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+/* Layout: exercise-book page on graph paper (matches the Venn task); one part per screen with a sticky progress strip. */
+:root{
+  --paper:#f6f8fc; --grid:#e6ebf4; --surface:#ffffff; --ink:#1b2333; --muted:#596378;
+  --line:#d3dae7; --accent:#2350b8; --accent-soft:#e3eafb; --branch:#1b2333;
+  --ok:#1d8048; --ok-soft:#e1f3e8; --bad:#c13a3a; --bad-soft:#fbe6e6; --warn:#a66300;
+  --sock-green:#2f8f4e; --sock-orange:#e07a1f;
+  --miss:#e8770c; --miss-soft:#fff1e0; --miss-glow:rgba(232,119,12,.45);
+  --band-g:#b7e1cd; --band-g-ink:#0f3d23; --band-o:#fcd9a8; --band-o-ink:#5a3300; --band-r:#f4c7c3; --band-r-ink:#5c1612;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Lexend", "Segoe UI", system-ui, sans-serif;
+  --f-math:"STIX Two Text", "Cambria Math", "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#10151f; --grid:#161d2b; --surface:#19202e; --ink:#e7ebf3; --muted:#a0aabd;
+  --line:#2f3a51; --accent:#86a8ff; --accent-soft:#25335a; --branch:#c9d1e0;
+  --ok:#5fcf8c; --ok-soft:#183626; --bad:#ff8585; --bad-soft:#3d1d22; --warn:#f0b35a;
+  --sock-green:#5cc883; --sock-orange:#f5a35a; --miss:#ffa245; --miss-soft:#3a2a14; --miss-glow:rgba(255,162,69,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#10151f; --grid:#161d2b; --surface:#19202e; --ink:#e7ebf3; --muted:#a0aabd;
+  --line:#2f3a51; --accent:#86a8ff; --accent-soft:#25335a; --branch:#c9d1e0;
+  --ok:#5fcf8c; --ok-soft:#183626; --bad:#ff8585; --bad-soft:#3d1d22; --warn:#f0b35a;
+  --sock-green:#5cc883; --sock-orange:#f5a35a; --miss:#ffa245; --miss-soft:#3a2a14; --miss-glow:rgba(255,162,69,.45); color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background-color:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.55;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;min-height:100vh}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 64px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:800;letter-spacing:-.01em}
+h2{font-size:1.5rem;font-weight:800}
+p{margin:0}
+.muted{color:var(--muted)}
+.eyebrow{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:600}
+
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .bar{max-width:900px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.who{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 140px}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.step{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);font:600 .85rem var(--f-body);cursor:pointer;display:grid;place-items:center}
+.step.cur{border-color:var(--accent);background:var(--accent);color:var(--surface)}
+.step.done{border-color:var(--accent);color:var(--accent)}
+.step:disabled{opacity:.4;cursor:not-allowed}
+.timer{font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted);font-size:.95rem}
+.timer.over{color:var(--warn)}
+.tr-end{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.btn.end-btn{padding:8px 14px;font-size:.88rem;border-radius:10px;min-height:44px;line-height:1.2}
+.end-confirm{max-width:1240px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}
+.end-confirm p{margin:0}
+.end-btns{display:flex;gap:10px}
+.end-btns .btn{min-height:44px;padding:8px 18px}
+@media (max-width:560px){.who{flex:1 1 70px}.live-stat{min-width:0;max-width:62%;overflow:hidden;text-overflow:ellipsis}.tr-end{width:100%;justify-content:space-between}.btn.end-btn{font-size:.82rem;padding:6px 10px}}
+/* Phone held sideways: keep the sticky bar short so the task has room */
+@media (max-height:500px) and (min-width:561px){
+  .top .bar{padding-block:6px;row-gap:6px}
+  .steps{gap:4px}
+  .step{width:36px;height:36px}
+  .tr-end{gap:8px}
+  .btn.end-btn{font-size:.8rem;padding:6px 10px;min-height:40px}
+}
+
+/* panels */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:grid;gap:22px;min-width:0}
+.panel-head{display:grid;gap:6px}
+.q{display:grid;gap:12px;padding-top:18px;border-top:1px dashed var(--line);min-width:0}
+.q-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.q-top>span:nth-child(2){flex:1 1 240px;min-width:0}
+.q-num{font-family:var(--f-display);font-weight:800;color:var(--accent)}
+.q-tag{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 9px;white-space:nowrap}
+.q-mark{margin-left:auto;font-weight:600;font-size:.9rem;padding:2px 10px;border-radius:99px}
+.q-mark:empty{display:none}
+.q.ok .q-mark{background:var(--ok-soft);color:var(--ok)}
+.q.part .q-mark{background:var(--accent-soft);color:var(--accent)}
+.q.bad .q-mark{background:var(--bad-soft);color:var(--bad)}
+.tip{font-size:.9rem;color:var(--muted);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.key{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 10px 10px 0;font-size:.95rem}
+.ctx{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.letters{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.92rem}
+.letters b{font-family:var(--f-math);font-size:1.1rem;color:var(--accent)}
+
+/* fractions */
+.fr{display:inline-flex;flex-direction:column;align-items:center;line-height:1.05;font-family:var(--f-math);font-weight:600;font-size:1.08em;vertical-align:middle;margin:0 1px}
+.fr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}
+.dec{font-family:var(--f-math);font-weight:600;font-size:1.08em}
+
+/* tree */
+.tree-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.tree{position:relative;width:100%;min-width:640px;aspect-ratio:800/420}
+.tree svg{position:absolute;inset:0;width:100%;height:100%}
+.tree svg line{stroke:var(--branch);stroke-width:1.7}
+.tree .at{position:absolute;transform:translate(-50%,-50%);white-space:nowrap}
+.tree .node{font-weight:500;background:var(--surface);padding:0 6px;font-size:1rem}
+.tree .colh{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tree .given{background:var(--surface);padding:2px 4px}
+.tree input.box{font-size:.95rem;padding:5px 4px}
+.tree input.frac{width:4.6em}
+.tree input.oc{width:3.6em;text-transform:uppercase;letter-spacing:.06em}
+.tree .fixed{background:var(--surface);padding:2px 4px;font-weight:600;letter-spacing:.06em}
+.scroll-hint{display:none;font-size:.82rem;color:var(--muted)}
+@media (max-width:700px){.scroll-hint{display:block}}
+
+input.box{font:600 1rem var(--f-body);text-align:center;padding:6px 4px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+input.box:focus{border-color:var(--accent);outline:none}
+input.box.okc{border-color:var(--ok);background:var(--ok-soft)}
+input.box.badc{border-color:var(--bad);background:var(--bad-soft)}
+input.frac{width:6.4em}
+.eq{font-weight:600;color:var(--muted)}
+
+/* drag cards, trays, slots, bins */
+.tray{display:flex;flex-wrap:wrap;gap:8px;min-height:56px;padding:8px;border:1.5px dashed var(--line);border-radius:12px;align-items:center;background:var(--paper)}
+.tray:empty::after{content:"All placed. Drag a card back here to take it off.";color:var(--muted);font-size:.85rem}
+.card{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);
+  font:600 1rem var(--f-body);border-radius:10px;padding:4px 10px;min-width:3.2em;min-height:2.4em;display:inline-flex;align-items:center;justify-content:center;gap:4px;text-align:left;line-height:1.3}
+.card.code{letter-spacing:.08em}
+.card.tile{font:600 1.35rem var(--f-math);width:2.2em;height:2.2em;padding:0;min-width:0}
+.card.text{font:500 .92rem var(--f-body);padding:8px 12px;max-width:100%;white-space:normal;justify-content:flex-start}
+.card.sel{background:var(--accent);color:var(--surface)}
+.card.okc{border-color:var(--ok);background:var(--ok-soft);color:var(--ink)}
+.card.badc{border-color:var(--bad);background:var(--bad-soft);color:var(--ink)}
+.card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ghost{position:fixed;pointer-events:none;transform:translate(-50%,-60%) scale(1.08);z-index:50;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.tslot{min-width:4.8em;min-height:2.6em;border:1.5px dashed var(--accent);border-radius:10px;background:var(--surface);display:grid;place-items:center;padding:2px}
+.tslot.code{min-width:3.9em}
+.tslot .card{min-height:2.1em;padding:1px 8px}
+.tslot.okc{border:2px solid var(--ok);background:var(--ok-soft)}
+.tslot.badc{border:2px solid var(--bad);background:var(--bad-soft)}
+.dslot.hot{background:var(--accent-soft)}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.bin{border:1.5px dashed var(--accent);border-radius:12px;padding:10px;display:grid;gap:8px;align-content:start;min-height:130px;min-width:0}
+.bin-h{font-family:var(--f-display);font-weight:800;font-size:1.05rem}
+.bin-body{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;min-height:60px}
+.bin.okc{border:2px solid var(--ok)}
+.bin.badc{border:2px solid var(--bad)}
+
+/* tap-to-choose chips */
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{font:600 1.05rem var(--f-body);letter-spacing:.08em;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 16px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--surface)}
+.chips.marked .chip.should{border-style:solid;border-color:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
+.tap-item{display:grid;gap:8px}
+
+/* sock bags */
+.bags{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.bag{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:var(--paper)}
+.bag.okc{border:2px solid var(--ok);background:var(--ok-soft)}
+.bag.badc{border:2px solid var(--bad);background:var(--bad-soft)}
+.bag-h{font-weight:600}
+.stepper{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stepper .nm{width:4.5em;font-weight:500}
+.stepper button{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);font:700 1.2rem var(--f-body);cursor:pointer;line-height:1}
+.stepper button:disabled{opacity:.4;cursor:not-allowed}
+.stepper output{min-width:1.6em;text-align:center;font:700 1.2rem var(--f-body);font-variant-numeric:tabular-nums}
+.dots{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 120px;min-width:0}
+.dots i{width:14px;height:14px;border-radius:50%;display:block}
+.dots.g i{background:var(--sock-green)}
+.dots.o i{background:var(--sock-orange)}
+.bag-total{font-size:.9rem;color:var(--muted)}
+
+/* question list */
+.qlist{display:grid;gap:16px}
+.qa{display:grid;gap:8px;min-width:0}
+.qa-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.qlist.has-simp .qa-row{grid-template-columns:minmax(0,1fr) 6.4em 1em 6.4em}
+.qa-row .eq{text-align:center}
+@media (max-width:560px){.qa-row,.qlist.has-simp .qa-row{grid-template-columns:6.4em 1em 6.4em;justify-content:start}.qa-row .qa-text{grid-column:1/-1}}
+.qa-text{flex:1 1 260px;min-width:0}
+.qa-text .ql{font-weight:600;color:var(--muted);margin-right:6px}
+
+/* buttons */
+.nav{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.btn{font:600 1rem var(--f-body);border-radius:12px;padding:12px 22px;border:1.5px solid var(--accent);cursor:pointer;background:var(--surface);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--surface)}
+.btn.check{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.step:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* start */
+.hero{display:grid;gap:14px;padding-block:18px 26px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.field{display:grid;gap:6px}
+.field label{font-weight:600;font-size:.9rem}
+.field input{font:500 1.05rem var(--f-body);padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.field input:focus{border-color:var(--accent);outline:none}
+.parts-list{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:p}
+.parts-list li{display:flex;gap:12px;align-items:baseline;counter-increment:p}
+.parts-list li::before{content:counter(p);font-family:var(--f-display);font-weight:800;color:var(--accent);width:1.2em;flex:none}
+.rules{display:grid;gap:10px}
+
+/* feedback / results */
+.fb{border-left:4px solid var(--bad);background:var(--bad-soft);border-radius:0 10px 10px 0;padding:10px 14px;font-size:.92rem;display:grid;gap:8px;min-width:0}
+.fb b.fb-h{color:var(--bad)}
+.fb .tree{min-width:560px}
+.fb .tree .node,.fb .tree .given,.fb .tree .fixed{background:var(--bad-soft)}
+.part-result{border-radius:12px;padding:12px 16px;font-weight:500;display:grid;gap:4px}
+.part-result.good{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok)}
+.part-result.mixed{background:var(--accent-soft);color:var(--ink);border:1px solid var(--accent)}
+.part-result strong{font-family:var(--f-display);font-size:1.25rem}
+.nav-hint{flex-basis:100%;text-align:right;font-size:.88rem;color:var(--muted)}
+table.scores{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.scores th,table.scores td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+table.scores th{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+table.scores td.n{text-align:right;font-weight:600;white-space:nowrap}
+table.scores tr.total td{border-bottom:0;border-top:2px solid var(--ink);font-family:var(--f-display);font-weight:800;font-size:1.25rem}
+.scores-wrap{overflow-x:auto}
+.save{padding:12px 14px;border-radius:12px;border:1px solid var(--line);font-weight:500}
+.save.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.save.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.save.wait{color:var(--muted)}
+/* missed answers: pulse orange until filled in */
+@keyframes missPulse{0%,100%{box-shadow:0 0 0 0 var(--miss-glow)}50%{box-shadow:0 0 0 7px var(--miss-glow)}}
+.missing{outline:2.5px solid var(--miss)!important;outline-offset:2px;border-radius:10px;animation:missPulse 1.1s ease-in-out infinite}
+input.box.missing,.tslot.missing{background:var(--miss-soft)}
+.nav-hint.miss{color:var(--miss);font-weight:600}
+.ex code{font:600 1rem var(--f-body);background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:2px 8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* inputs at 16px or more so phones don't zoom in when a box is tapped */
+@media (pointer:coarse){
+  input.box,.tree input.box{font-size:16px}
+  .step{width:40px;height:40px;font-size:.95rem}
+  .stepper button{width:44px;height:44px}
+  .chip{min-height:44px}
+  #resTable thead th .sortbtn{min-height:40px;padding:8px 6px;margin:-8px -6px}
+}
+.class-tag{display:inline-flex;gap:8px;align-items:center;font-weight:600;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;align-self:end}
+
+/* live sending status (student) */
+.live-stat{font-size:.82rem;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.live-stat.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.live-stat:empty{display:none}
+
+/* teacher screen */
+.link-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.link-row input{flex:1 1 280px;min-width:0;font:500 1rem var(--f-body);padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+.copy-msg{font-size:.88rem;color:var(--ok);font-weight:600}
+.res-head{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap}
+.res-head h2{flex:1 1 auto}
+.counts{font-weight:600;font-variant-numeric:tabular-nums}
+.conn{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted)}
+.conn .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.conn.live .dot{background:var(--ok)}
+.conn.wait .dot{background:var(--miss)}
+.conn.bad .dot{background:var(--bad)}
+.conn.bad{color:var(--bad)}
+.res-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* Name column stays in view while the results table scrolls sideways on a narrow screen */
+table.res th:first-child,table.res td.name{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+/* Bigger tap targets on touch screens */
+table.res{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.95rem}
+table.res th,table.res td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.res th{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;line-height:1.25}
+table.res th.pc,table.res td.pc{text-align:center;min-width:64px}
+table.res td.pc{font-weight:600;border-left:2px solid var(--surface)}
+table.res td.name{font-weight:600;min-width:120px;max-width:220px;overflow-wrap:break-word}
+#teacher.wrap{max-width:1180px}
+table.res td:last-child,table.res th:last-child{white-space:nowrap}
+table.res th .sortbtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;border-radius:6px;padding:2px 4px;margin:-2px -4px}
+table.res th.pc .sortbtn{justify-content:center}
+table.res th .sortbtn:hover{color:var(--ink);background:var(--paper)}
+table.res th .sortbtn:focus-visible{outline:2px solid var(--accent, #2563eb);outline-offset:1px}
+table.res th .arrow{opacity:.35;font-size:.9em;letter-spacing:0}
+table.res th .arrow.on{opacity:1;color:var(--ink)}
+td.pc.g{background:var(--band-g);color:var(--band-g-ink)}
+td.pc.o{background:var(--band-o);color:var(--band-o-ink)}
+td.pc.r{background:var(--band-r);color:var(--band-r-ink)}
+td.status{white-space:nowrap}
+td.status.fin{color:var(--ok);font-weight:600}
+td.status.ended{color:var(--warn);font-weight:600}
+td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
+.empty{color:var(--muted);text-align:center;padding:26px 8px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.confirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--bad-soft);border:1px solid var(--bad);border-radius:12px;padding:10px 14px}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn.danger.solid{background:var(--bad);color:var(--surface)}
+.print-title{display:none}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff;background-image:none;color:#000}
+  body::before,.no-print,#app,#top{display:none!important}
+  .wrap{max-width:none;padding:0}
+  .panel{border:0;padding:0;background:#fff}
+  .print-title{display:block;font:700 16pt var(--f-display);margin-bottom:8px;color:#000}
+  table.res{font-size:9pt;color:#000;width:100%;table-layout:auto}
+  table.res th,table.res td{padding:5px 5px}
+  table.res th.pc,table.res td.pc{min-width:0}
+  table.res th{color:#333}
+  table.res th .arrow{display:none}
+  table.res th,table.res td{border-bottom:1px solid #bbb}
+  table.res td.pc{-webkit-print-color-adjust:exact;print-color-adjust:exact;border-left:2px solid #fff}
+  td.pc.g{background:#b7e1cd!important;color:#0f3d23}
+  td.pc.o{background:#fcd9a8!important;color:#5a3300}
+  td.pc.r{background:#f4c7c3!important;color:#5c1612}
+}
+/* ---------- Student top banner ----------
+   Laptop: one row (name · class, status, part circles, timer, End my task at the far right).
+   Phone: two compact rows. */
+.live-stat .ls-short{display:none}
+@media (min-width:561px) and (min-height:501px){
+  .top .bar{max-width:1240px;flex-wrap:nowrap;gap:12px}
+  .who{flex:0 1 auto}
+  .steps{flex-wrap:nowrap;flex:0 0 auto}
+  .live-stat{flex:0 0 auto}
+  .tr-end{flex-wrap:nowrap;flex:0 0 auto}
+  .btn.end-btn{white-space:nowrap}
+}
+/* narrower laptop: shrink slightly so it stays on one row (never shorten the wording) */
+@media (min-width:561px) and (max-width:1180px) and (min-height:501px){
+  .top .bar{gap:8px;padding-block:8px}
+  .who{font-size:.9rem}
+  .live-stat{font-size:.76rem;padding:3px 8px}
+  .steps{gap:4px}
+  .step{width:28px;height:28px;font-size:.8rem}
+  .timer{font-size:.85rem}
+  .tr-end{gap:8px}
+  .btn.end-btn{font-size:.8rem;padding:6px 10px;min-height:36px}
+}
+/* phone turned sideways: two compact rows */
+@media (max-height:500px) and (min-width:561px){
+  .top .bar{flex-wrap:wrap;row-gap:4px;padding-block:5px;gap:8px}
+  .steps{flex-wrap:nowrap}
+  .step{width:32px;height:32px}
+  .tr-end{flex-basis:100%;justify-content:flex-end;gap:10px}
+  .btn.end-btn{font-size:.78rem;padding:4px 10px;min-height:34px}
+  .timer{font-size:.85rem}
+}
+/* phone held upright: two compact rows; row 1 name, short status, circles; row 2 timer and End */
+@media (max-width:560px){
+  .top .bar{flex-wrap:wrap;gap:6px;row-gap:4px;padding-block:6px}
+  .who{flex:1 1 0;min-width:0;font-size:.88rem}
+  .live-stat{flex:0 0 auto;font-size:.72rem;padding:2px 7px;max-width:none}
+  .live-stat .ls-short{display:inline}
+  .live-stat .ls-long{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .steps{flex:0 0 auto;flex-wrap:nowrap;gap:4px}
+  .step{width:28px;height:28px;font-size:.8rem}
+  .tr-end{flex-basis:100%;width:auto;justify-content:space-between;gap:8px}
+  .timer{font-size:.82rem}
+  .btn.end-btn{font-size:.76rem;padding:4px 10px;min-height:34px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= STUDENT PAGE ================= -->
+<header class="top" id="top" hidden>
+  <div class="bar">
+    <div class="who" id="who"></div>
+    <span class="live-stat" id="liveStat" role="status"></span>
+    <nav class="steps" id="steps" aria-label="Parts"></nav>
+    <div class="tr-end">
+      <div class="timer" id="timer" aria-live="off">0:00</div>
+      <button class="btn end-btn" id="endBtn" type="button" hidden>End my task, and send my scores</button>
+    </div>
+  </div>
+  <div class="end-confirm" id="endConfirm" role="alertdialog" aria-labelledby="endQ" hidden>
+    <p id="endQ"><strong>Are you sure? You can't go back.</strong></p>
+    <div class="end-btns"><button class="btn" id="endNo" type="button">Keep going</button><button class="btn primary" id="endYes" type="button">Yes</button></div>
+  </div>
+</header>
+
+<main class="wrap" id="app" hidden>
+  <section id="s-start" class="screen">
+    <div class="hero">
+      <h1>Tree Diagrams Review</h1>
+      <p class="muted">About 25 minutes. There are six short parts. At the end of each part, press <b>Check answers</b> and read the feedback before you move on.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Your details</h2><p class="muted">Type your name so your teacher gets your results.</p></div>
+      <form class="form" id="nameForm" autocomplete="off">
+        <div class="field"><label for="fn">First name</label><input id="fn" required maxlength="40"></div>
+        <div class="class-tag" id="classTag" hidden>Class: <span id="classShow"></span></div>
+        <div class="field" id="classField" hidden><label for="cl">Class</label><input id="cl" maxlength="20" placeholder="Year.Class (e.g. 9.1)"></div>
+      </form>
+      <ul class="parts-list" id="partsList"></ul>
+      <div class="rules">
+        <div class="key"><b>Drag and drop.</b> Drag a card onto a box. On a tablet you can also tap a card, then tap the box. To move a card, drag it somewhere else or back to the tray.</div>
+        <div class="key"><b>Outcomes.</b> At the end of each branch is an outcome, written first pick then second pick. <span class="ex"><code>GO</code></span> means green then orange. All the outcomes together make the <b>sample space</b>.</div>
+        <div class="key"><b>End-of-branch probabilities.</b> Multiply along the branches. <b>Do not simplify these.</b> Example: <span class="fr"><span>8</span><span>10</span></span> × <span class="fr"><span>7</span><span>9</span></span> = <b>56/90</b>.</div>
+        <div class="key"><b>Final answers.</b> Add the end-of-branch probabilities you need and write the answer in the first box. If there is a second box, the answer can be simplified: write it in simplest form there. Example: <b>32/90</b> = <b>16/45</b>.</div>
+        <div class="key">Type fractions with a slash: <span class="ex"><code>7/9</code></span>. Where the question uses decimals, answer in decimals, for example <span class="ex"><code>0.21</code></span>.</div>
+      </div>
+      <div class="nav"><span></span><button class="btn primary" id="startBtn" disabled>Start the task</button></div>
+    </div>
+  </section>
+
+  <div id="partHost"></div>
+
+  <section id="s-review" class="screen" hidden>
+    <div class="panel">
+      <div class="panel-head"><span class="eyebrow" id="revEyebrow">All parts checked</span><h2 id="revTitle">Ready to submit</h2>
+        <p class="muted" id="revSub">Here are your scores. Press Submit to send them to your teacher.</p></div>
+      <div class="scores-wrap"><table class="scores" id="scoreTable"></table></div>
+      <div class="save" id="saveStatus" role="status" hidden></div>
+      <div class="nav"><button class="btn" id="revBack">Back to Part 6</button><span style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn primary" id="submitBtn">Submit</button></span></div>
+    </div>
+  </section>
+
+  <div class="nav" id="partNav" hidden style="margin-top:16px">
+    <button class="btn" id="prevBtn">Back</button>
+    <span style="display:flex;gap:12px;flex-wrap:wrap">
+      <button class="btn check" id="checkBtn">Check answers</button>
+      <button class="btn primary" id="nextBtn">Next part</button>
+    </span>
+    <span class="nav-hint" id="navHint"></span>
+  </div>
+</main>
+
+<!-- ================= TEACHER SCREEN ================= -->
+<main class="wrap" id="teacher" hidden>
+  <section id="t-setup">
+    <div class="hero">
+      <h1>Tree Diagrams Review</h1>
+      <p class="muted">Teacher screen. Start a session for your class, share the student link, and watch results arrive live on this screen.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Start a class</h2><p class="muted">Type your class, then press Start.</p></div>
+      <form class="form" id="tForm" autocomplete="off">
+        <div class="field"><label for="tcl">Class</label><input id="tcl" maxlength="20" placeholder="Year.Class (e.g. 9.1)"></div>
+      </form>
+      <p class="muted">Results are kept only while this task is running and are removed when you press <strong>Clear</strong>, or automatically after 24 hours.<br>Nothing is stored online.</p>
+      <p class="muted" id="expiredMsg" role="status" hidden>The last class's results were removed automatically after 24 hours.</p>
+      <div class="nav"><span></span><button class="btn primary" id="tStart" disabled>Start</button></div>
+    </div>
+  </section>
+
+  <section id="t-live" hidden style="display:grid;gap:18px">
+    <div class="panel no-print">
+      <div class="panel-head"><span class="eyebrow">Student link</span><h2 id="tLinkTitle">Share this link with your class</h2>
+        <p class="muted">Display this link or paste it into Teams, Connect or OneNote. Keep this tab open during the lesson.</p></div>
+      <div class="link-row">
+        <input id="linkOut" readonly aria-label="Student link">
+        <button class="btn primary" id="copyBtn" type="button">Copy</button>
+        <span class="copy-msg" id="copyMsg" role="status"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="print-title" id="printTitle"></div>
+      <div class="res-head no-print">
+        <h2 id="tResTitle">Live results</h2>
+        <span class="counts" id="counts">0 joined · 0 finished</span>
+        <span class="conn wait" id="conn" role="status"><span class="dot"></span><span id="connText">Connecting…</span></span>
+      </div>
+      <div class="res-wrap"><table class="res" id="resTable"></table></div>
+      <p class="empty no-print" id="emptyMsg">No students yet. Their names appear here as soon as they press Start.</p>
+      <div class="actions no-print">
+        <button class="btn" id="dlBtn" type="button">Download results</button>
+        <button class="btn" id="printBtn" type="button">Print</button>
+        <button class="btn danger" id="clearBtn" type="button">Clear</button>
+        <button class="btn" id="newRoomBtn" type="button" hidden>Start with a new room code</button>
+      </div>
+      <div class="confirm no-print" id="clearConfirm" hidden>
+        <span>Clear all results for this class? This cannot be undone. Download them first if you need them.</span>
+        <button class="btn danger solid" id="clearYes" type="button">Yes, clear</button>
+        <button class="btn" id="clearNo" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- Settings ---------- */
+const TASK_SLUG = "tree-diagrams-review";       // also the GitHub repository name
+const TASK_TITLE = "Tree Diagrams Review";
+const SUGGESTED_MINUTES = 25;
+const PART_NAMES = ["Coin", "Spinner", "Socks", "Letters", "Biased coin", "Sweets"];
+
+/* ---------- Which page: no room code = teacher screen; ?room=… = student page ---------- */
+const params = new URLSearchParams(location.search);
+const ROOM = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+const LINK_CLASS = (params.get("class") || "").trim().slice(0, 20);
+const MODE = ROOM ? "student" : "teacher";
+const $ = id => document.getElementById(id);
+
+/* ---------- Saved in this browser only (wrapped so blocked storage never breaks the page) ---------- */
+const store = {
+  get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+// Results are only kept while a task is running: removed on Clear, or automatically 24 hours after the class started.
+const KEEP_MS = 24 * 60 * 60 * 1000;
+function purgeExpired() {
+  let removedCurrent = false;
+  try {
+    const now = Date.now(), cur = store.get(TASK_SLUG + ":current-room");
+    Object.keys(localStorage).forEach(k => {
+      if (k.startsWith(TASK_SLUG + ":room:")) {
+        const v = store.get(k);
+        if (!v || typeof v.created !== "number" || now - v.created > KEEP_MS) {
+          localStorage.removeItem(k);
+          if (v && v.room === cur) removedCurrent = true;
+        }
+      } else if (k.startsWith(TASK_SLUG + ":outbox:")) {
+        const v = store.get(k);
+        if (!v || typeof v.savedAt !== "number" || now - v.savedAt > KEEP_MS) localStorage.removeItem(k);
+      }
+    });
+    if (cur && !store.get(TASK_SLUG + ":room:" + cur)) localStorage.removeItem(TASK_SLUG + ":current-room");
+  } catch (e) {}
+  return removedCurrent;
+}
+// Connection settings. The default uses the free PeerJS service, which only introduces browsers to each other.
+function peerOptions() { return { debug: 0 }; }
+const liveLibReady = () => typeof window.Peer === "function";
+const teacherPeerId = room => TASK_SLUG + "-" + room;
+
+/* =====================================================================
+   TEACHER SCREEN
+   ===================================================================== */
+const CUR_KEY = TASK_SLUG + ":current-room";
+const roomKey = r => TASK_SLUG + ":room:" + r;
+let TS = null;                 // { room, cls, created, rows: { key: row } }
+let tPeer = null, tRetry = 0, tTimer = null;
+
+function newRoomCode() {
+  const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
+  let s = "";
+  const r = new Uint32Array(6);
+  try { crypto.getRandomValues(r); } catch (e) { for (let i = 0; i < 6; i++) r[i] = Math.floor(Math.random() * 1e9); }
+  for (let i = 0; i < 6; i++) s += A[r[i] % A.length];
+  return s;
+}
+function saveTS() { if (!TS) return; store.set(roomKey(TS.room), TS); store.set(CUR_KEY, TS.room); }
+const nameKey = n => String(n || "").trim().replace(/\s+/g, " ").toLowerCase();
+const pctNum = v => (typeof v === "number" ? Math.round(v * 100) : null);
+const band = p => (p === null ? "" : p >= 76 ? "g" : p >= 50 ? "o" : "r");
+const timeStr = ms => { try { return new Date(ms).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
+const dateStr = ms => { const d = new Date(ms); return String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + d.getFullYear(); };
+
+function studentLink() {
+  const base = (location.origin && location.origin !== "null" ? location.origin + location.pathname : location.href.split(/[?#]/)[0]);
+  return base + "?room=" + TS.room + "&class=" + encodeURIComponent(TS.cls);
+}
+
+function teacherInit() {
+  $("teacher").hidden = false;
+  if (purgeExpired()) $("expiredMsg").hidden = false;
+  setInterval(() => { if (TS && typeof TS.created === "number" && Date.now() - TS.created > KEEP_MS) { endClass(); $("expiredMsg").hidden = false; } }, 60 * 1000);
+  const cur = store.get(CUR_KEY);
+  const saved = cur ? store.get(roomKey(cur)) : null;
+  if (saved && saved.room && saved.rows) { TS = saved; showLive(); } else showSetup();
+}
+function showSetup() {
+  $("t-setup").hidden = false; $("t-live").hidden = true;
+  $("tcl").value = ""; $("tStart").disabled = true;
+}
+$("tcl").addEventListener("input", () => $("tStart").disabled = !$("tcl").value.trim());
+$("tForm").addEventListener("submit", e => { e.preventDefault(); if ($("tcl").value.trim()) $("tStart").click(); });
+$("tStart").addEventListener("click", () => {
+  const cls = $("tcl").value.trim().slice(0, 20);
+  if (!cls) return;
+  TS = { room: newRoomCode(), cls, created: Date.now(), rows: {} };
+  $("expiredMsg").hidden = true;
+  saveTS(); showLive();
+});
+function showLive() {
+  $("t-setup").hidden = true; $("t-live").hidden = false;
+  $("linkOut").value = studentLink();
+  $("tLinkTitle").textContent = "Share this link with " + TS.cls;
+  $("tResTitle").textContent = "Live results · " + TS.cls;
+  $("printTitle").textContent = TASK_TITLE + " · " + TS.cls + " · " + new Date().toLocaleDateString("en-AU");
+  $("newRoomBtn").hidden = true;
+  renderTable();
+  startTeacherPeer();
+}
+$("copyBtn").addEventListener("click", () => {
+  const txt = $("linkOut").value, done = () => { $("copyMsg").textContent = "Copied"; setTimeout(() => $("copyMsg").textContent = "", 2500); };
+  const fallback = () => { const i = $("linkOut"); i.focus(); i.select(); try { document.execCommand("copy"); done(); } catch (e) { $("copyMsg").textContent = "Select the link and copy it"; } };
+  try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (e) { fallback(); }
+});
+
+function setConn(state, text) {
+  const c = $("conn");
+  c.className = "conn " + ({ live: "live", wait: "wait", bad: "bad" }[state] || "wait");
+  $("connText").textContent = text;
+}
+function teacherBackoff() { return Math.min(15000, 1000 * 2 ** Math.min(tRetry, 4)); }
+function startTeacherPeer() {
+  clearTimeout(tTimer);
+  if (!liveLibReady()) { setConn("bad", "The live connection did not load. Check the internet connection, then refresh this page."); return; }
+  if (tPeer && !tPeer.destroyed) { try { tPeer.destroy(); } catch (e) {} }
+  setConn("wait", "Connecting…");
+  const p = new Peer(teacherPeerId(TS.room), peerOptions());
+  tPeer = p;
+  p.on("open", () => { if (p !== tPeer) return; tRetry = 0; setConn("live", "Live: students can connect"); });
+  p.on("connection", c => {
+    c.on("data", d => onStudentData(c, d));
+  });
+  p.on("disconnected", () => {
+    if (p !== tPeer || p.destroyed) return;
+    setConn("wait", "Reconnecting…");
+    tTimer = setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (e) { startTeacherPeer(); } }, teacherBackoff());
+    tRetry++;
+  });
+  p.on("error", err => {
+    if (p !== tPeer) return;
+    const type = err && err.type;
+    if (type === "peer-unavailable") return;
+    tRetry++;
+    if (type === "unavailable-id") {
+      // Usually this screen was just refreshed and the old connection has not closed yet. Try again shortly.
+      if (tRetry <= 6) { setConn("wait", "Reconnecting…"); try { p.destroy(); } catch (e) {} tTimer = setTimeout(startTeacherPeer, 2500 * tRetry); }
+      else { setConn("bad", "This room code is already open on another screen."); $("newRoomBtn").hidden = false; }
+      return;
+    }
+    setConn("wait", "Reconnecting…");
+    try { p.destroy(); } catch (e) {}
+    tTimer = setTimeout(startTeacherPeer, teacherBackoff());
+  });
+}
+window.addEventListener("online", () => { if (MODE === "teacher" && TS && (!tPeer || tPeer.destroyed || tPeer.disconnected)) startTeacherPeer(); });
+
+$("newRoomBtn").addEventListener("click", () => {
+  if (!TS) return;
+  const old = TS.room;
+  TS.room = newRoomCode();
+  store.del(roomKey(old)); saveTS();
+  tRetry = 0; showLive();
+});
+
+function onStudentData(conn, d) {
+  if (!d || d.type !== "progress" || !TS) return;
+  const name = String(d.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
+  if (!name) return;
+  // One row per device: the same student reloading keeps their row; two students with the same
+  // first name on different devices get separate rows; a shared device used by two names gets two rows.
+  const dev = String(d.device || d.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);
+  const key = dev + "|" + nameKey(name);
+  const now = Date.now();
+  let row = TS.rows[key];
+  if (!row) row = TS.rows[key] = { name, parts: [null, null, null, null, null, null], overall: null, finished: false, joined: now, submittedAt: null };
+  row.name = name;
+  (Array.isArray(d.parts) ? d.parts : []).slice(0, 6).forEach((v, i) => { if (typeof v === "number" && v >= 0 && v <= 1) row.parts[i] = v; });
+  if (typeof d.overall === "number" && d.overall >= 0 && d.overall <= 1) row.overall = d.overall;
+  if (d.finished && d.endedEarly) row.endedEarly = true;
+  if (d.finished) { row.finished = true; if (!row.submittedAt) row.submittedAt = typeof d.submittedAt === "number" ? d.submittedAt : now; }
+  row.updated = now;
+  saveTS(); renderTable();
+  try { conn.send({ type: "ack", id: d.id, seq: d.seq }); } catch (e) {}
+}
+
+// Sortable columns: 0 Name, 1-6 parts, 7 Overall, 8 Status, 9 Submitted.
+// First click ascending, next click descending, and so on. Blanks always go to the bottom.
+function sortKey(r, col) {
+  if (col === 0) return r.name.toLowerCase();
+  if (col >= 1 && col <= 6) return pctNum(r.parts[col - 1]);
+  if (col === 7) return pctNum(r.overall);
+  if (col === 8) return r.finished ? (r.endedEarly ? 1 : 2) : 0;
+  if (col === 9) return r.submittedAt || null;
+  return null;
+}
+function sortedRows() {
+  const rows = Object.values(TS.rows).sort((a, b) => a.joined - b.joined);
+  const s = TS.sort;
+  if (!s || typeof s.col !== "number") return rows;
+  const dir = s.dir === "desc" ? -1 : 1;
+  return rows.map((r, i) => ({ r, i, k: sortKey(r, s.col) })).sort((a, b) => {
+    const an = a.k === null || a.k === undefined, bn = b.k === null || b.k === undefined;
+    if (an || bn) return an && bn ? a.i - b.i : an ? 1 : -1;
+    const c = typeof a.k === "string" ? a.k.localeCompare(b.k) : a.k - b.k;
+    return c ? c * dir : a.i - b.i;
+  }).map(x => x.r);
+}
+function sortBy(col) {
+  const s = TS.sort;
+  TS.sort = { col, dir: s && s.col === col && s.dir === "asc" ? "desc" : "asc" };
+  saveTS(); renderTable();
+  const b = document.querySelector('#resTable th button[data-col="' + col + '"]'); if (b) b.focus();
+}
+function sortTh(label, col, cls) {
+  const s = TS.sort, on = s && s.col === col;
+  const btn = el("button", { type: "button", class: "sortbtn", "data-col": String(col), title: "Sort by " + label }, [
+    el("span", { text: label }), el("span", { class: "arrow" + (on ? " on" : ""), "aria-hidden": "true", text: on ? (s.dir === "desc" ? "▼" : "▲") : "↕" })]);
+  btn.addEventListener("click", () => sortBy(col));
+  const th = el("th", cls ? { class: cls } : {}, [btn]);
+  th.setAttribute("aria-sort", on ? (s.dir === "desc" ? "descending" : "ascending") : "none");
+  return th;
+}
+
+function renderTable() {
+  const t = $("resTable"); t.replaceChildren();
+  const rows = sortedRows();
+  const head = el("tr", {}, [sortTh("Name", 0)]);
+  PART_NAMES.forEach((n, i) => head.appendChild(sortTh((i + 1) + " " + n, i + 1, "pc")));
+  head.append(sortTh("Overall", 7, "pc"), sortTh("Status", 8), sortTh("Submitted", 9));
+  t.appendChild(el("thead", {}, [head]));
+  const body = el("tbody");
+  rows.forEach(r => {
+    const tr = el("tr", {}, [el("td", { class: "name", text: r.name })]);
+    const nd = r.finished && r.endedEarly; // ended early: parts never checked are "not done"
+    r.parts.forEach(v => { const p = pctNum(v); tr.appendChild(el("td", { class: "pc " + (p === null && nd ? "nd" : band(p)), text: p === null ? (nd ? "not done" : "") : p + "%" })); });
+    const o = pctNum(r.overall);
+    tr.appendChild(el("td", { class: "pc " + (o === null && nd ? "nd" : band(o)), text: o === null ? (nd ? "not done" : "") : o + "%" }));
+    tr.appendChild(el("td", { class: "status" + (nd ? " ended" : r.finished ? " fin" : ""), text: nd ? "Ended early" : r.finished ? "✓ finished" : "in progress" }));
+    tr.appendChild(el("td", { text: r.submittedAt ? timeStr(r.submittedAt) : "" }));
+    body.appendChild(tr);
+  });
+  t.appendChild(body);
+  const fin = rows.filter(r => r.finished).length;
+  $("counts").textContent = rows.length + " joined · " + fin + " finished";
+  $("emptyMsg").hidden = rows.length > 0;
+}
+
+$("dlBtn").addEventListener("click", () => {
+  const rows = sortedRows();
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const header = ["Name", "Class"].concat(PART_NAMES.map((n, i) => "Part " + (i + 1) + " " + n + " (%)"), ["Overall (%)", "Status", "Time submitted"]);
+  const lines = [header.map(q).join(",")];
+  rows.forEach(r => {
+    const nd = r.finished && r.endedEarly;
+    const cells = [r.name, TS.cls].concat(r.parts.map(v => { const p = pctNum(v); return p === null ? (nd ? "not done" : "") : p; }));
+    const o = pctNum(r.overall);
+    cells.push(o === null ? (nd ? "not done" : "") : o, nd ? "Ended early" : r.finished ? "finished" : "in progress", r.submittedAt ? timeStr(r.submittedAt) : "");
+    lines.push(cells.map(q).join(","));
+  });
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: TASK_TITLE + " - " + TS.cls.replace(/[\\/:*?"<>|]/g, "-") + " - " + dateStr(Date.now()) + ".csv" });
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+$("printBtn").addEventListener("click", () => window.print());
+$("clearBtn").addEventListener("click", () => { $("clearConfirm").hidden = false; $("clearYes").focus(); });
+$("clearNo").addEventListener("click", () => { $("clearConfirm").hidden = true; });
+$("clearYes").addEventListener("click", () => { endClass(); });
+function endClass() {
+  $("clearConfirm").hidden = true;
+  clearTimeout(tTimer);
+  if (tPeer) { try { tPeer.destroy(); } catch (e) {} tPeer = null; }
+  if (TS) store.del(roomKey(TS.room));
+  store.del(CUR_KEY); TS = null;
+  showSetup();
+}
+
+/* =====================================================================
+   STUDENT PAGE (the task)
+   ===================================================================== */
+/* ---------- Parts and questions ----------
+   Branch values are "n/d" (fractions) or "0.7" (decimals).
+   first = [top, bottom]; second = [[after top: top, bottom], [after bottom: top, bottom]].
+   given: branch boxes already filled in (f0 f1 = first pick, s0..s3 = second pick, top to bottom).
+   drag: which parts of the tree are drag-and-drop ("branches", "outcomes"); extra = spare cards that are not needed.
+   pre: interactive questions shown before the tree. */
+const PARTS = [
+  { name: "Fair coin (even chance)", eyebrow: "Even chance · with replacement",
+    ctx: "A fair coin is tossed twice.",
+    tree: { labels: ["Heads", "Tails"], letters: ["H", "T"], first: ["1/2", "1/2"], second: [["1/2", "1/2"], ["1/2", "1/2"]], given: ["f0", "f1", "s0", "s1", "s2", "s3"], drag: ["outcomes"] },
+    treeTip: "The branches are filled in for you. Drag each outcome to the end of its branch, then multiply along each branch.",
+    qs: [
+      { q: "two Heads", a: "1/4", fb: "Two Heads is the HH outcome only: 1/4." },
+      { q: "one Head and one Tail (in any order)", a: "2/4", fb: "HT and TH both have one Head and one Tail: 1/4 + 1/4 = 2/4." },
+      { q: "at least one Tail", a: "3/4", fb: "Every outcome except HH has a Tail: HT + TH + TT = 1/4 + 1/4 + 1/4 = 3/4." }
+    ] },
+  { name: "Spinner (biased)", eyebrow: "Biased · with replacement",
+    ctx: "A spinner has 1 orange section and 4 pink sections, all the same size. It is spun twice.",
+    tree: { labels: ["orange", "pink"], letters: ["O", "P"], first: ["1/5", "4/5"], second: [["1/5", "4/5"], ["1/5", "4/5"]], given: ["f0", "f1"], drag: ["branches", "outcomes"], extra: ["1/4", "3/4"] },
+    treeTip: "The spinner doesn't change between spins, so the second branches are the same as the first. Two cards are not needed.",
+    post: [{ type: "tap", items: [
+      { q: "Tap every outcome that gives <b>the same colour twice</b>.", ans: ["OO", "PP"], fb: "Same colour twice means both spins match: OO and PP." },
+      { q: "Tap every outcome that has <b>at least one orange</b>.", ans: ["OO", "OP", "PO"], fb: "At least one orange means one or two oranges: OO, OP and PO. Only PP has no orange." }
+    ] }],
+    qs: [
+      { q: "orange twice", a: "1/25", fb: "Orange twice is the OO outcome: 1/5 × 1/5 = 1/25." },
+      { q: "the same colour twice", a: "17/25", fb: "Same colour means OO or PP: 1/25 + 16/25 = 17/25." },
+      { q: "at least one orange", a: "9/25", fb: "OO + OP + PO = 1/25 + 4/25 + 4/25 = 9/25. Quicker: 25/25 − 16/25 = 9/25." }
+    ] },
+  { name: "Socks (without replacement)", eyebrow: "Without replacement",
+    ctx: "A drawer contains 8 green socks and 2 orange socks. A sock is chosen at random and <b>not replaced</b> before a second sock is chosen.",
+    pre: [{ type: "bags", colours: [{ name: "green", cls: "g", start: 8 }, { name: "orange", cls: "o", start: 2 }],
+      scenarios: [
+        { label: "A <b>green</b> sock is taken out first.", ans: [7, 2], fb: "One green sock has gone, so 7 green and 2 orange are left: 9 socks. That's why the branches after green are 7/9 and 2/9." },
+        { label: "An <b>orange</b> sock is taken out first.", ans: [8, 1], fb: "One orange sock has gone, so 8 green and 1 orange are left: 9 socks. That's why the branches after orange are 8/9 and 1/9." }
+      ] }],
+    tree: { labels: ["green", "orange"], letters: ["G", "O"], first: ["8/10", "2/10"], second: [["7/9", "2/9"], ["8/9", "1/9"]], given: [], drag: ["branches", "outcomes"], extra: ["8/10", "2/10", "7/10"] },
+    treeTip: "Use the drawers above. Three cards are not needed.",
+    qs: [
+      { q: "two orange socks", a: "2/90", fb: "Two orange is the OO outcome: 2/10 × 1/9 = 2/90." },
+      { q: "two socks of different colours", a: "32/90", fb: "Different colours means GO or OG: 16/90 + 16/90 = 32/90." },
+      { q: "green at least once", a: "88/90", fb: "Every outcome except OO has a green: 56/90 + 16/90 + 16/90 = 88/90. Quicker: 90/90 − 2/90 = 88/90." }
+    ] },
+  { name: "Letters (without replacement)", eyebrow: "Without replacement",
+    ctx: "A bag contains 10 counters with the letters of the word <b>STATISTICS</b> written on them. A counter is chosen at random and <b>not replaced</b> before a second counter is chosen.",
+    pre: [{ type: "sort", q: "Sort the 10 counters into vowels and consonants.", scoring: "bin",
+      bins: [{ id: "v", label: "Vowels" }, { id: "c", label: "Consonants" }], tile: true,
+      cards: "STATISTICS".split("").map(ch => ({ text: ch, bin: "AEIOU".includes(ch) ? "v" : "c" })),
+      fb: "The vowels are A, I and I, so there are 3 vowels and 7 consonants. That's why the first branches are 3/10 and 7/10." }],
+    tree: { labels: ["vowel", "consonant"], letters: ["V", "C"], first: ["3/10", "7/10"], second: [["2/9", "7/9"], ["3/9", "6/9"]], given: [] },
+    treeTip: "Use your sorted counters. After the first counter is taken there are only 9 left.",
+    qs: [
+      { q: "two vowels", a: "6/90", fb: "Two vowels is the VV outcome: 3/10 × 2/9 = 6/90." },
+      { q: "two consonants", a: "42/90", fb: "Two consonants is the CC outcome: 7/10 × 6/9 = 42/90." },
+      { q: "a vowel at least once", a: "48/90", fb: "VV + VC + CV = 6/90 + 21/90 + 21/90 = 48/90. Quicker: 90/90 − 42/90 = 48/90." }
+    ] },
+  { name: "Biased coin (decimals)", eyebrow: "Biased · with replacement · decimals",
+    ctx: "A biased coin lands on Heads with probability <b>0.7</b>. It is tossed twice.",
+    tree: { labels: ["Heads", "Tails"], letters: ["H", "T"], first: ["0.7", "0.3"], second: [["0.7", "0.3"], ["0.7", "0.3"]], given: [], decimal: true, drag: ["outcomes"] },
+    treeTip: "The branches from each point add to 1, so Pr(Tails) = 1 − 0.7. Write decimals in every box on this tree.",
+    qs: [
+      { q: "Tails twice", a: "0.09", fb: "Tails twice is TT: 0.3 × 0.3 = 0.09." },
+      { q: "not getting Tails twice", a: "0.91", fb: "Everything except TT: 1 − 0.09 = 0.91." },
+      { q: "Heads exactly once", a: "0.42", fb: "HT or TH: 0.21 + 0.21 = 0.42." }
+    ] },
+  { name: "Sweets (mixed)", eyebrow: "With or without replacement?",
+    ctx: "A bag contains 4 brown sweets and 6 grey sweets. Sam takes a sweet at random and <b>eats it</b>. Then Sam takes a second sweet at random.",
+    pre: [{ type: "sort", q: "Is each situation with replacement or without replacement? Drag each card into the right box.", scoring: "card",
+      bins: [{ id: "with", label: "With replacement" }, { id: "without", label: "Without replacement" }],
+      cards: [
+        { text: "Sam takes a sweet, eats it, then takes another.", bin: "without", why: "the eaten sweet can't be picked again." },
+        { text: "A spinner is spun twice.", bin: "with", why: "the spinner is exactly the same for the second spin." },
+        { text: "Two cards are dealt from a deck.", bin: "without", why: "the first card is not in the deck for the second deal." },
+        { text: "A marble is taken, its colour is written down and it is put back.", bin: "with", why: "the marble goes back, so the bag is the same again." },
+        { text: "Two students are chosen from a class to be captains.", bin: "without", why: "the same student can't be chosen twice." },
+        { text: "A dice is rolled twice.", bin: "with", why: "the dice has all six numbers every roll." }
+      ] }],
+    tree: { labels: ["brown", "grey"], letters: ["B", "G"], first: ["4/10", "6/10"], second: [["3/9", "6/9"], ["4/9", "5/9"]], given: [], drag: ["outcomes"] },
+    treeTip: "Sam eats the first sweet. Does it go back in the bag?",
+    qs: [
+      { q: "two brown sweets", a: "12/90", fb: "Two brown is BB: 4/10 × 3/9 = 12/90." },
+      { q: "two sweets of different colours", a: "48/90", fb: "BG or GB: 24/90 + 24/90 = 48/90." },
+      { q: "at least one brown sweet", a: "60/90", fb: "Everything except GG: 90/90 − 30/90 = 60/90." }
+    ] }
+];
+
+/* ---------- Helpers ---------- */
+function el(tag, attrs = {}, kids = []) {
+  const e = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") e.textContent = v; else if (k === "html") e.innerHTML = v; else e.setAttribute(k, v);
+  }
+  kids.forEach(k => e.appendChild(k)); return e;
+}
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const F = s => { s = String(s); if (s.includes("/")) { const [n, d] = s.split("/").map(Number); return { n, d, v: n / d, frac: true }; } return { v: +s, frac: false, s }; };
+const mul = (a, b) => a.frac && b.frac ? { n: a.n * b.n, d: a.d * b.d, v: a.v * b.v, frac: true }
+  : (v => ({ v, frac: false, s: String(v) }))(Math.round(a.v * b.v * 1e6) / 1e6);
+const txt = x => x.frac ? x.n + "/" + x.d : x.s;
+const show = x => x.frac ? `<span class="fr"><span>${x.n}</span><span>${x.d}</span></span>` : `<span class="dec">${x.s}</span>`;
+const pretty = s => s.replace(/\b(\d+)\/(\d+)\b/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
+function parseNum(s) {
+  s = String(s || "").trim().replace(/\s+/g, "").replace("÷", "/");
+  if (!s) return null;
+  let m = s.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+  if (m) return +m[2] === 0 ? null : { v: +m[1] / +m[2] };
+  const pct = s.endsWith("%"); if (pct) s = s.slice(0, -1);
+  if (/^\d*\.?\d+$/.test(s)) return { v: pct ? +s / 100 : +s };
+  return null;
+}
+const valOK = (input, x) => { const p = parseNum(input); return !!p && Math.abs(p.v - x.v) < 1e-9; };
+function simpOK(input, x) {
+  const m = String(input || "").trim().replace(/\s+/g, "").match(/^(\d+)\/(\d+)$/);
+  if (!m || +m[2] === 0) return false;
+  const a = +m[1], b = +m[2];
+  return gcd(a, b) === 1 && a * x.d === b * x.n;
+}
+function outcomeOK(input, code, tree) {
+  let s = String(input || "").toLowerCase();
+  tree.labels.forEach((name, i) => { s = s.replace(new RegExp("\\b" + name.toLowerCase().replace(/s$/, "") + "s?\\b", "g"), tree.letters[i].toLowerCase()); });
+  return s.replace(/[^a-z]/g, "") === code.toLowerCase();
+}
+function shuffle(a, seed) { a = a.slice(); let s = seed; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function setMark(qEl, score, max) {
+  qEl.classList.remove("ok", "bad", "part");
+  qEl.classList.add(score === max ? "ok" : score === 0 ? "bad" : "part");
+  qEl.querySelector(".q-mark").textContent = score + " / " + max;
+}
+function fbBox(html, extra) { const d = el("div", { class: "fb", html: '<div><b class="fb-h">Not quite.</b> ' + html + "</div>" }); if (extra) d.appendChild(extra); return d; }
+
+/* ---------- State ---------- */
+let endedEarly = false;
+let started = false, submitted = false, startTime = 0, endTime = 0;
+const checked = {};
+const isLocked = p => submitted || !!checked[p];
+const Q = [];
+const reg = item => (Q.push(item), item);
+let qn = 0;
+function qBlock(panel, id, text, tag) {
+  const n = ++qn;
+  const q = el("div", { class: "q", id, html: `<div class="q-top"><span class="q-num">${n}</span><span>${text}</span>${tag ? `<span class="q-tag">${tag}</span>` : ""}<span class="q-mark"></span></div>` });
+  panel.appendChild(q); return q;
+}
+
+/* ---------- Drag and drop (mouse, touch, keyboard, tap-tap) ---------- */
+let activeSet = null; // the set whose card is currently tap-selected
+function clearSel() { if (activeSet) { activeSet.sel = null; activeSet.render(); activeSet = null; } }
+function dragify(node, o) {
+  node.addEventListener("pointerdown", e => {
+    if (isLocked(o.part) || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY; let ghost = null, py = sy, raf = 0, hot = null;
+    const scroller = () => {
+      const edge = 70; let dy = 0;
+      if (py < edge) dy = -Math.ceil((edge - py) / 5); else if (py > innerHeight - edge) dy = Math.ceil((py - innerHeight + edge) / 5);
+      if (dy) window.scrollBy(0, dy);
+      raf = requestAnimationFrame(scroller);
+    };
+    const move = ev => {
+      py = ev.clientY;
+      if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) { ghost = o.ghost(); ghost.classList.add("ghost"); document.body.appendChild(ghost); raf = requestAnimationFrame(scroller); }
+      if (ghost) {
+        ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px";
+        const t = document.elementFromPoint(ev.clientX, ev.clientY), s = t && t.closest && t.closest(".dslot");
+        if (hot !== s) { hot && hot.classList.remove("hot"); hot = s; hot && hot.classList.add("hot"); }
+      }
+    };
+    const up = ev => {
+      cancelAnimationFrame(raf); hot && hot.classList.remove("hot");
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+      if (ghost) { ghost.remove(); if (ev.type === "pointerup") o.drop(document.elementFromPoint(ev.clientX, ev.clientY)); }
+      else if (ev.type === "pointerup") o.tap();
+      if (started) setTimeout(updateNav, 0);
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  });
+  node.addEventListener("keydown", e => { if (!isLocked(o.part) && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); o.tap(); } });
+}
+let setUid = 0;
+function dragSet(part, tray, cards) {
+  const S = { uid: "set" + (++setUid), cards, slots: {}, where: {}, sel: null, cardMark: null };
+  cards.forEach(c => S.where[c.id] = null);
+  S.inSlot = sid => cards.filter(c => S.where[c.id] === sid);
+  function place(cid, sid) {
+    const from = S.where[cid];
+    if (sid && !S.slots[sid].multi) { const occ = cards.find(c => S.where[c.id] === sid && c.id !== cid); if (occ) S.where[occ.id] = from; }
+    S.where[cid] = sid; S.sel = null; activeSet = null; S.render();
+  }
+  S.place = place;
+  S.addSlot = (sid, slotEl, multi, body) => {
+    S.slots[sid] = { el: slotEl, body: body || slotEl, multi: !!multi };
+    slotEl.classList.add("dslot"); slotEl.dataset.slot = sid; slotEl.dataset.set = S.uid;
+    slotEl.addEventListener("click", e => { if (isLocked(part) || !S.sel || e.target.closest(".card")) return; place(S.sel, sid); });
+  };
+  tray.addEventListener("click", e => { if (isLocked(part) || !S.sel || e.target.closest(".card")) return; place(S.sel, null); });
+  function cardEl(c) {
+    const cls = "card " + (c.cls || "") + (S.sel === c.id ? " sel" : "") + (S.cardMark ? (S.cardMark(c) ? " okc" : " badc") : "");
+    const b = el("button", { class: cls, type: "button", html: c.html, "aria-label": c.label || c.html.replace(/<[^>]+>/g, " ") });
+    dragify(b, {
+      part,
+      ghost: () => el("div", { class: "card " + (c.cls || ""), html: c.html }),
+      tap: () => {
+        if (S.sel && S.sel !== c.id && S.where[c.id]) { place(S.sel, S.where[c.id]); return; }
+        if (activeSet && activeSet !== S) { activeSet.sel = null; activeSet.render(); }
+        S.sel = S.sel === c.id ? null : c.id; activeSet = S.sel ? S : null; S.render();
+      },
+      drop: t => {
+        const s = t && t.closest && t.closest(".dslot");
+        if (s && s.dataset.set === S.uid) place(c.id, s.dataset.slot);
+        else if (t && (t === tray || tray.contains(t))) place(c.id, null);
+      }
+    });
+    return b;
+  }
+  S.render = () => {
+    tray.replaceChildren(...cards.filter(c => S.where[c.id] === null).map(cardEl));
+    for (const [sid, sl] of Object.entries(S.slots)) sl.body.replaceChildren(...S.inSlot(sid).map(cardEl));
+  };
+  return S;
+}
+
+/* ---------- Tree drawing ---------- */
+const TW = 800, TH = 420;
+const G = { root: [16, 220], s1: [[240, 120], [240, 320]], s1L: 200, s1R: 280, leafX: 500,
+  leaves: [70, 170, 270, 370], fb: [[110, 170], [110, 270]], sbX: 420, leafLbl: 548, outX: 655, prX: 748 };
+G.sb = [0, 1, 2, 3].map(k => { const i = k >> 1, y0 = G.s1[i][1], y1 = G.leaves[k], t = (G.sbX - G.s1R) / (G.leafX - G.s1R); return [G.sbX, y0 + (y1 - y0) * t]; });
+function treeData(T) {
+  const f = T.first.map(F), s = T.second.flat().map(F);
+  const leaf = [0, 1, 2, 3].map(k => mul(f[k >> 1], s[k]));
+  const code = [0, 1, 2, 3].map(k => T.letters[k >> 1] + T.letters[k & 1]);
+  return { f, s, leaf, code };
+}
+// mode "input": blank boxes (typed, or drag slots when dset is given). mode "answers": every value shown.
+function buildTree(T, mode, idp, dset) {
+  const D = treeData(T), drag = mode === "input" ? (T.drag || []) : [];
+  const box = el("div", { class: "tree" });
+  const svg = el("svg:svg", { viewBox: `0 0 ${TW} ${TH}`, "aria-hidden": "true" });
+  const L = (x1, y1, x2, y2) => svg.appendChild(el("svg:line", { x1, y1, x2, y2 }));
+  G.s1.forEach(([, y], i) => { L(G.root[0], G.root[1], G.s1L, y); [0, 1].forEach(j => L(G.s1R, y, G.leafX, G.leaves[i * 2 + j])); });
+  box.appendChild(svg);
+  const put = (x, y, node) => { node.classList.add("at"); node.style.left = (100 * x / TW) + "%"; node.style.top = (100 * y / TH) + "%"; box.appendChild(node); return node; };
+  [["1st pick", 110], ["2nd pick", G.sbX], ["Outcome", G.outX], ["Probability", G.prX]].forEach(([t, x]) => put(x, 18, el("span", { class: "colh", text: t })));
+  G.s1.forEach(([x, y], i) => put(x, y, el("span", { class: "node", text: T.labels[i] })));
+  G.leaves.forEach((y, k) => put(G.leafLbl, y, el("span", { class: "node", text: T.labels[k & 1] })));
+  const ins = {}, slots = {}, dec = !!T.decimal;
+  const slot = (key, x, y, cls, label) => { const s = put(x, y, el("div", { class: "tslot " + cls, "aria-label": label })); slots[key] = s; dset.addSlot(key, s); };
+  const branch = (key, x, y, val, label) => {
+    if (mode === "answers" || T.given.includes(key)) put(x, y, el("span", { class: "given", html: show(val) }));
+    else if (drag.includes("branches")) slot(key, x, y, "", label);
+    else ins[key] = put(x, y, el("input", { class: "box frac", id: idp + "-" + key, autocomplete: "off", inputmode: dec ? "decimal" : "text", placeholder: dec ? "0.0" : "?/?", "aria-label": label }));
+  };
+  G.fb.forEach(([x, y], i) => branch("f" + i, x, y, D.f[i], "First pick: probability of " + T.labels[i]));
+  G.sb.forEach(([x, y], k) => branch("s" + k, x, y, D.s[k], `Second pick after ${T.labels[k >> 1]}: probability of ${T.labels[k & 1]}`));
+  G.leaves.forEach((y, k) => {
+    const nm = `${T.labels[k >> 1]} then ${T.labels[k & 1]}`;
+    if (mode === "answers") {
+      put(G.outX, y, el("span", { class: "fixed", text: D.code[k] }));
+      put(G.prX, y, el("span", { class: "given", html: show(D.leaf[k]) }));
+      return;
+    }
+    if (drag.includes("outcomes")) slot("o" + k, G.outX, y, "code", "Outcome: " + nm);
+    else ins["o" + k] = put(G.outX, y, el("input", { class: "box oc", id: idp + "-o" + k, autocomplete: "off", maxlength: "20", placeholder: "??", "aria-label": "Outcome: " + nm }));
+    ins["p" + k] = put(G.prX, y, el("input", { class: "box frac", id: idp + "-p" + k, autocomplete: "off", inputmode: dec ? "decimal" : "text", placeholder: dec ? "0.0" : "?/?", "aria-label": "Probability of " + nm }));
+  });
+  return { node: el("div", { class: "tree-scroll" }, [box]), ins, slots, D };
+}
+
+/* ---------- Interactive question types ---------- */
+const BUILD = {
+  // Drag cards into bins.
+  sort(pre, p, panel) {
+    const qEl = qBlock(panel, `q${p}-sort`, pre.q, "Drag and drop");
+    qEl.appendChild(el("p", { class: "tip", text: "Drag each card into a box, or tap a card and then tap a box." }));
+    const tray = el("div", { class: "tray" });
+    const cards = shuffle(pre.cards.map((c, i) => ({ id: "c" + i, html: c.text, label: c.text, bin: c.bin, why: c.why, cls: pre.tile ? "tile" : "text" })), 7 + p);
+    const S = dragSet(p, tray, cards);
+    const bins = el("div", { class: "bins" });
+    const binEls = {};
+    pre.bins.forEach(b => {
+      const body = el("div", { class: "bin-body" });
+      const be = el("div", { class: "bin" }, [el("div", { class: "bin-h", text: b.label }), body]);
+      bins.appendChild(be); binEls[b.id] = be; S.addSlot(b.id, be, true, body);
+    });
+    qEl.append(tray, bins); S.render(); window.__sets = (window.__sets || []).concat({ p, kind: "sort", S });
+    const binOK = id => { const inn = S.inSlot(id); return inn.every(c => c.bin === id) && inn.length === cards.filter(c => c.bin === id).length; };
+    const max = pre.scoring === "bin" ? pre.bins.length : cards.length;
+    reg({ part: p, max,
+      mark: () => pre.scoring === "bin" ? pre.bins.filter(b => binOK(b.id)).length : cards.filter(c => S.where[c.id] === c.bin).length,
+      answered: () => cards.every(c => S.where[c.id] !== null),
+      blanks: () => cards.some(c => S.where[c.id] === null) ? [tray] : [],
+      annotate(score) {
+        S.cardMark = c => S.where[c.id] === c.bin; S.render();
+        if (pre.scoring === "bin") pre.bins.forEach(b => binEls[b.id].classList.add(binOK(b.id) ? "okc" : "badc"));
+        if (score < max) {
+          if (pre.fb) qEl.appendChild(fbBox(pretty(pre.fb) + " Red cards are in the wrong box."));
+          else qEl.appendChild(fbBox("Red cards are in the wrong box.<br>" + cards.filter(c => S.where[c.id] !== c.bin)
+            .map(c => `“${c.label}” is <b>${c.bin === "with" ? "with" : "without"} replacement</b>: ${c.why}`).join("<br>")));
+        }
+        setMark(qEl, score, max);
+      } });
+  },
+  // Plus and minus buttons for what is left in the drawer.
+  bags(pre, p, panel) {
+    const qEl = qBlock(panel, `q${p}-bags`, "How many socks of each colour are left in the drawer? Use the − and + buttons.", "Interactive");
+    const wrap = el("div", { class: "bags" }); qEl.appendChild(wrap);
+    pre.scenarios.forEach((sc, si) => {
+      const counts = pre.colours.map(c => c.start); let touched = false;
+      const bag = el("div", { class: "bag" }, [el("div", { class: "bag-h", html: sc.label })]);
+      const total = el("div", { class: "bag-total" });
+      const rows = pre.colours.map((c, ci) => {
+        const out = el("output", { "aria-live": "polite" }), dots = el("div", { class: "dots " + c.cls, "aria-hidden": "true" });
+        const minus = el("button", { type: "button", text: "−", "aria-label": "One fewer " + c.name });
+        const plus = el("button", { type: "button", text: "+", "aria-label": "One more " + c.name });
+        const draw = () => { out.textContent = counts[ci]; dots.replaceChildren(...Array.from({ length: counts[ci] }, () => el("i"))); minus.disabled = counts[ci] === 0 || isLocked(p); plus.disabled = isLocked(p); total.textContent = "Socks left in the drawer: " + counts.reduce((a, b) => a + b, 0); };
+        minus.addEventListener("click", () => { if (isLocked(p) || !counts[ci]) return; counts[ci]--; touched = true; draw(); updateNav(); });
+        plus.addEventListener("click", () => { if (isLocked(p)) return; counts[ci]++; touched = true; draw(); updateNav(); });
+        bag.appendChild(el("div", { class: "stepper" }, [el("span", { class: "nm", text: c.name }), minus, out, plus, dots]));
+        return draw;
+      });
+      bag.appendChild(total); rows.forEach(d => d()); wrap.appendChild(bag);
+      const ok = () => counts.every((n, i) => n === sc.ans[i]);
+      reg({ part: p, max: 1, mark: () => ok() ? 1 : 0, answered: () => touched, blanks: () => touched ? [] : [bag],
+        annotate(s) { bag.classList.add(s ? "okc" : "badc"); rows.forEach(d => d()); if (!s) bag.appendChild(fbBox(pretty(sc.fb))); } });
+    });
+    const items = Q.slice(-pre.scenarios.length);
+    reg({ part: p, max: 0, mark: () => 0, answered: () => true, annotate() { setMark(qEl, items.reduce((t, q) => t + q.mark(), 0), items.length); } });
+  },
+  // Tap the outcomes that match a description.
+  tap(pre, p, panel, D) {
+    const qEl = qBlock(panel, `q${p}-tap`, "Choose the outcomes from your sample space.", "Tap to choose");
+    const items = [];
+    pre.items.forEach((it, ii) => {
+      const chosen = new Set();
+      const chips = el("div", { class: "chips" });
+      const buttons = D.code.map(code => {
+        const b = el("button", { type: "button", class: "chip" + (it.ans.includes(code) ? " should" : ""), text: code, "aria-pressed": "false" });
+        b.addEventListener("click", () => { if (isLocked(p)) return; chosen.has(code) ? chosen.delete(code) : chosen.add(code); b.setAttribute("aria-pressed", chosen.has(code)); updateNav(); });
+        chips.appendChild(b); return b;
+      });
+      const box = el("div", { class: "tap-item" }, [el("span", { html: `<span class="ql" style="font-weight:600;color:var(--muted);margin-right:6px">${String.fromCharCode(97 + ii)})</span>${it.q}` }), chips]);
+      qEl.appendChild(box);
+      const ok = () => chosen.size === it.ans.length && it.ans.every(c => chosen.has(c));
+      items.push(reg({ part: p, max: 1, mark: () => ok() ? 1 : 0, answered: () => chosen.size > 0, blanks: () => chosen.size ? [] : [chips],
+        annotate(s) { chips.classList.add("marked"); if (!s) box.appendChild(fbBox(pretty(it.fb) + " The green outlines show the right outcomes.")); } }));
+    });
+    reg({ part: p, max: 0, mark: () => 0, answered: () => true, annotate() { setMark(qEl, items.reduce((t, q) => t + q.mark(), 0), items.length); } });
+  }
+};
+
+/* ---------- Build each part ---------- */
+PARTS.forEach((P, pi) => {
+  const p = pi + 1, T = P.tree;
+  $("partsList").appendChild(el("li", { text: P.name }));
+  const sec = el("section", { id: "s-" + p, class: "screen", hidden: "" });
+  const panel = el("div", { class: "panel" });
+  sec.appendChild(panel);
+  panel.appendChild(el("div", { class: "panel-head", html: `<span class="eyebrow">Part ${p} of ${PARTS.length} · ${P.eyebrow}</span><h2>${P.name}</h2>` }));
+  const ctx = el("div", { class: "ctx", html: `<p>${P.ctx}</p>` });
+  ctx.appendChild(el("div", { class: "letters", html: "Outcome letters: " + T.labels.map((l, i) => `<span><b>${T.letters[i]}</b> = ${l}</span>`).join("") }));
+  panel.appendChild(ctx);
+
+  (P.pre || []).forEach(pre => BUILD[pre.type](pre, p, panel));
+
+  /* tree */
+  const drag = T.drag || [];
+  const what = [T.given.length === 6 ? "" : "the branch probabilities", "the outcomes", "the probability at the end of each branch"].filter(Boolean);
+  const tq = qBlock(panel, "q" + p + "t", "Complete the tree diagram: " + what.join(", ").replace(/, ([^,]*)$/, " and $1") + ".", drag.length ? "Drag and type" : "");
+  tq.appendChild(el("p", { class: "tip", text: P.treeTip }));
+  const D0 = treeData(T);
+  let dset = null;
+  if (drag.length) {
+    const cards = [];
+    if (drag.includes("branches")) {
+      ["f0", "f1", "s0", "s1", "s2", "s3"].filter(k => !T.given.includes(k)).forEach(k => cards.push(k[0] === "f" ? T.first[+k[1]] : T.second.flat()[+k[1]]));
+      (T.extra || []).forEach(v => cards.push(v));
+    }
+    const vals = cards.map(v => ({ val: v, html: show(F(v)), label: v, cls: "" }));
+    if (drag.includes("outcomes")) D0.code.forEach(c => vals.push({ val: c, html: c, label: c, cls: "code" }));
+    const tray = el("div", { class: "tray" });
+    tq.appendChild(el("p", { class: "muted", style: "font-size:.9rem", text: "Drag the cards onto the tree. Type in the white boxes." }));
+    tq.appendChild(tray);
+    dset = dragSet(p, tray, shuffle(vals, 31 * p).map((v, i) => ({ ...v, id: "k" + i })));
+  }
+  const built = buildTree(T, "input", "t" + p, dset);
+  tq.appendChild(built.node);
+  tq.appendChild(el("p", { class: "scroll-hint", text: "Scroll sideways to see the whole tree." }));
+  if (dset) { dset.render(); window.__sets = (window.__sets || []).concat({ p, kind: "tree", S: dset, slots: built.slots, D: built.D }); }
+  const D = built.D, ins = built.ins, slots = built.slots;
+  const target = key => key[0] === "f" ? D.f[+key[1]] : key[0] === "s" ? D.s[+key[1]] : D.leaf[+key[1]];
+  const placed = key => (dset.inSlot(key)[0] || null);
+  const boxes = [
+    ...Object.keys(ins).map(key => ({ key, el: ins[key], blank: () => ins[key].value.trim() === "",
+      ok: () => key[0] === "o" ? outcomeOK(ins[key].value, D.code[+key[1]], T) : valOK(ins[key].value, target(key)) })),
+    ...Object.keys(slots).map(key => ({ key, el: slots[key], blank: () => !placed(key),
+      ok: () => { const c = placed(key); if (!c) return false; return key[0] === "o" ? c.val === D.code[+key[1]] : Math.abs(F(c.val).v - target(key).v) < 1e-9; } }))
+  ];
+  reg({ part: p, max: boxes.length,
+    mark: () => boxes.filter(b => b.ok()).length,
+    answered: () => boxes.every(b => !b.blank()),
+    blanks: () => boxes.filter(b => b.blank()).map(b => b.el),
+    annotate(score) {
+      boxes.forEach(b => b.el.classList.add(b.ok() ? "okc" : "badc"));
+      if (score < boxes.length) {
+        const tips = [];
+        if (boxes.some(b => /^[fs]/.test(b.key) && !b.ok())) tips.push(T.decimal ? "Each pair of branches adds to 1." : T.first[0].split("/")[1] !== T.second[0][0].split("/")[1] ? "Without replacement, the second pick has one fewer item in total, and one fewer of the colour already taken." : "With replacement, the second branches are the same as the first.");
+        if (boxes.some(b => b.key[0] === "o" && !b.ok())) tips.push("Outcomes are first pick then second pick, for example " + D.code[1] + " means " + T.labels[0] + " then " + T.labels[1] + ".");
+        if (boxes.some(b => b.key[0] === "p" && !b.ok())) tips.push(`Multiply along the branches. For example ${txt(D.f[0])} × ${txt(D.s[1])} = ${txt(D.leaf[1])}.` + (T.decimal ? "" : " Don't simplify these."));
+        tq.appendChild(fbBox(pretty(tips.join(" ")) + "<br>The completed tree is:", buildTree(T, "answers", "").node));
+      }
+      setMark(tq, score, boxes.length);
+    } });
+
+  (P.post || []).forEach(pre => BUILD[pre.type](pre, p, panel, D));
+
+  /* typed probability questions */
+  const canSimp = a => { const x = F(a); return x.frac && gcd(x.n, x.d) > 1; };
+  const nSimp = P.qs.filter(q => canSimp(q.a)).length;
+  const qText = T.decimal ? " Answer in decimals." : nSimp === 0 ? " Write each answer as a fraction." : nSimp === P.qs.length ? " Write your answer, then write it in simplest form." : " Write your answer. Where there is a second box, write it in simplest form.";
+  const qEl = qBlock(panel, "q" + p + "q", "Use your tree diagram to find each probability." + qText);
+  const list = el("div", { class: "qlist" + (nSimp ? " has-simp" : "") }); qEl.appendChild(list);
+  const marks = [];
+  P.qs.forEach((Qd, j) => {
+    const x = F(Qd.a), letter = String.fromCharCode(97 + j), base = `t${p}q${letter}`;
+    const a = el("input", { class: "box frac", id: base, autocomplete: "off", inputmode: T.decimal ? "decimal" : "text", placeholder: "answer", "aria-label": `Pr(${Qd.q}) answer` });
+    const row = el("div", { class: "qa-row" }, [el("span", { class: "qa-text", html: `<span class="ql">${letter})</span>Pr(${Qd.q}) =` }), a]);
+    let s = null;
+    if (canSimp(Qd.a)) { s = el("input", { class: "box frac", id: base + "-s", autocomplete: "off", placeholder: "simplified", "aria-label": `Pr(${Qd.q}) simplified` }); row.append(el("span", { class: "eq", text: "=" }), s); }
+    const wrap = el("div", { class: "qa" }, [row]); list.appendChild(wrap);
+    const aItem = reg({ part: p, max: 1, mark: () => valOK(a.value, x) ? 1 : 0, answered: () => a.value.trim() !== "", blanks: () => a.value.trim() ? [] : [a],
+      annotate(sc) { a.classList.add(sc ? "okc" : "badc"); if (!canSimp(Qd.a) && !sc) wrap.appendChild(fbBox(pretty(Qd.fb))); } });
+    marks.push(aItem);
+    if (s) {
+      const g = gcd(x.n, x.d), sn = x.n / g, sd = x.d / g;
+      marks.push(reg({ part: p, max: 1, mark: () => simpOK(s.value, x) ? 1 : 0, answered: () => s.value.trim() !== "", blanks: () => s.value.trim() ? [] : [s],
+        annotate(sc) {
+          s.classList.add(sc ? "okc" : "badc");
+          const simpText = `To simplify, divide the top and bottom by ${g}: ${x.n}/${x.d} = <b>${sn}/${sd}</b>.`;
+          if (!aItem.mark()) wrap.appendChild(fbBox(pretty(Qd.fb + (sc ? "" : " " + simpText))));
+          else if (!sc) wrap.appendChild(fbBox(pretty("Your first answer is right. " + simpText)));
+        } }));
+    }
+  });
+  reg({ part: p, max: 0, mark: () => 0, answered: () => true, annotate() { setMark(qEl, marks.reduce((t, m) => t + m.mark(), 0), marks.length); } });
+
+  panel.appendChild(el("div", { class: "part-result", id: "res-" + p, hidden: "" }));
+  panel.querySelector(".q").style.cssText = "border-top:0;padding-top:0";
+  $("partHost").appendChild(sec);
+});
+
+/* ---------- Navigation ---------- */
+const NP = PARTS.length;
+const ALL_PARTS = PARTS.map((_, i) => i + 1);
+const SCREENS = ["start", ...ALL_PARTS.map(String), "review"];
+let cur = "start";
+const isPart = n => /^\d+$/.test(n);
+const partItems = p => Q.filter(q => q.part === p && q.max > 0);
+const partScore = p => { const it = partItems(p); return [it.reduce((s, q) => s + q.mark(), 0), it.reduce((s, q) => s + q.max, 0)]; };
+const allChecked = () => ALL_PARTS.every(p => checked[p]);
+const frontier = () => { for (let p = 1; p <= NP; p++) if (!checked[p]) return p; return NP + 1; };
+const pct = (s, m) => Math.round(100 * s / m) + "%";
+
+function showScreen(name) {
+  clearSel();
+  SCREENS.forEach(s => $("s-" + s).hidden = s !== name);
+  cur = name;
+  $("partNav").hidden = !isPart(name);
+  if (name === "review") buildReview();
+  updateNav(); window.scrollTo(0, 0);
+}
+function updateNav() {
+  renderSteps();
+  if (!isPart(cur)) return;
+  const p = +cur, done = partItems(p).every(q => q.answered());
+  $("prevBtn").disabled = endedEarly ? !ALL_PARTS.some(q => q < p && checked[q]) : p === 1;
+  $("checkBtn").hidden = !!checked[p] || submitted;
+  $("checkBtn").disabled = false;
+  const still = new Set(partItems(p).flatMap(q => q.blanks ? q.blanks() : []));
+  $("s-" + p).querySelectorAll(".missing").forEach(m => { if (!still.has(m)) m.classList.remove("missing"); });
+  const nMiss = $("s-" + p).querySelectorAll(".missing").length;
+  $("navHint").classList.toggle("miss", !checked[p] && nMiss > 0);
+  $("nextBtn").disabled = !checked[p];
+  $("nextBtn").textContent = endedEarly ? (ALL_PARTS.some(q => q > p && checked[q]) ? "Next part" : "Back to my scores") : p === NP ? "Go to submit page" : "Next part";
+  $("navHint").textContent = checked[p] ? "" : done ? "Press Check answers to see how you went." : nMiss ? (nMiss === 1 ? "1 answer is" : nMiss + " answers are") + " still empty. Look for the orange boxes." : "Answer every question in this part, then press Check answers.";
+}
+function renderSteps() {
+  const st = $("steps"); st.replaceChildren();
+  const f = frontier();
+  for (let i = 1; i <= NP; i++) {
+    const b = el("button", { class: "step" + (cur === String(i) ? " cur" : checked[i] ? " done" : ""), type: "button", text: i, "aria-label": "Part " + i + ": " + PARTS[i - 1].name });
+    b.disabled = endedEarly ? !checked[i] : i > f;
+    b.addEventListener("click", () => showScreen(String(i)));
+    st.appendChild(b);
+  }
+  if (allChecked() || endedEarly) { const b = el("button", { class: "step" + (cur === "review" ? " cur" : ""), type: "button", text: "✓", "aria-label": "Scores and submit" }); b.addEventListener("click", () => showScreen("review")); st.appendChild(b); }
+}
+if (MODE === "student") {
+  document.addEventListener("input", () => { if (started) updateNav(); });
+  document.addEventListener("click", () => { if (started) setTimeout(updateNav, 0); });
+}
+$("prevBtn").addEventListener("click", () => {
+  if (endedEarly) { const b = ALL_PARTS.filter(p => p < +cur && checked[p]).pop(); if (b) showScreen(String(b)); return; }
+  showScreen(String(+cur - 1));
+});
+$("nextBtn").addEventListener("click", () => {
+  if (!checked[+cur]) return;
+  if (endedEarly) { const n = ALL_PARTS.find(p => p > +cur && checked[p]); showScreen(n ? String(n) : "review"); return; }
+  showScreen(+cur === NP ? "review" : String(+cur + 1));
+});
+$("revBack").addEventListener("click", () => showScreen(String(NP)));
+
+/* ---------- Check answers ---------- */
+$("checkBtn").addEventListener("click", () => {
+  const p = +cur;
+  if (checked[p] || submitted) return;
+  const empty = partItems(p).flatMap(q => q.blanks ? q.blanks() : []);
+  if (empty.length) {
+    empty.forEach(e => { e.classList.remove("missing"); void e.offsetWidth; e.classList.add("missing"); });
+    updateNav();
+    empty[0].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    return;
+  }
+  clearSel();
+  checked[p] = true;
+  $("s-" + p).querySelectorAll("input.box").forEach(i => i.readOnly = true);
+  $("s-" + p).querySelectorAll(".stepper button").forEach(b => b.disabled = true);
+  Q.filter(q => q.part === p).forEach(q => q.annotate(q.mark()));
+  const [s, m] = partScore(p);
+  const r = $("res-" + p);
+  r.className = "part-result " + (s === m ? "good" : "mixed");
+  r.innerHTML = `<strong>Part ${p}: ${s}/${m} (${pct(s, m)})</strong><span>${s === m ? "All correct. Well done!" : "Read the feedback in the red boxes above, then go to the next part."}</span>`;
+  r.hidden = false;
+  sendLive(); // this part's score goes to the teacher's screen
+  updateNav();
+  const firstFb = $("s-" + p).querySelector(".fb");
+  (firstFb || r).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+});
+
+/* ---------- Start ---------- */
+const studentClass = () => LINK_CLASS || $("cl").value.trim();
+const nameOK = () => $("fn").value.trim() && studentClass();
+["fn", "cl"].forEach(id => $(id).addEventListener("input", () => $("startBtn").disabled = !nameOK()));
+$("nameForm").addEventListener("submit", e => { e.preventDefault(); if (nameOK()) $("startBtn").click(); });
+// Enter starts the task once the details are filled in; otherwise it moves to the box that is still empty.
+["fn", "cl"].forEach(id => $(id).addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  if (nameOK()) { $("startBtn").click(); return; }
+  if (!$("fn").value.trim()) $("fn").focus();
+  else if (!LINK_CLASS) $("cl").focus();
+}));
+$("startBtn").addEventListener("click", () => {
+  if (!nameOK()) return;
+  started = true; startTime = Date.now();
+  $("who").textContent = $("fn").value.trim() + " · " + studentClass();
+  ["fn", "cl"].forEach(id => $(id).disabled = true);
+  $("top").hidden = false; $("endBtn").hidden = false; showScreen("1"); tick(); setInterval(tick, 1000);
+  sendLive(); // name goes to the teacher's screen
+});
+function elapsed() { const s = Math.floor(((submitted ? endTime : Date.now()) - startTime) / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function tick() {
+  if (!started) return;
+  const t = $("timer"); t.textContent = elapsed() + (submitted ? "" : " / " + SUGGESTED_MINUTES + ":00");
+  t.classList.toggle("over", !submitted && Date.now() - startTime > SUGGESTED_MINUTES * 60000);
+}
+window.addEventListener("beforeunload", e => {
+  if (MODE !== "student") return;
+  if ((started && !submitted) || (submitted && !allSent())) { e.preventDefault(); e.returnValue = ""; }
+});
+
+/* ---------- Scores + submit ---------- */
+// Overall = total marks earned ÷ marks available. Ending early: only checked parts count; parts never checked are "not done".
+const countedParts = () => ALL_PARTS.filter(p => !endedEarly || checked[p]);
+function totals() { let s = 0, m = 0; countedParts().forEach(p => { const [a, b] = partScore(p); s += a; m += b; }); return [s, m]; }
+function buildReview() {
+  const t = $("scoreTable"); t.replaceChildren();
+  t.appendChild(el("tr", {}, [el("th", { text: "Part" }), el("th", { text: "Score", style: "text-align:right" }), el("th", { text: "Percent", style: "text-align:right" })]));
+  for (let p = 1; p <= NP; p++) {
+    if (endedEarly && !checked[p]) { t.appendChild(el("tr", {}, [el("td", { text: p + ". " + PARTS[p - 1].name }), el("td", { class: "n", text: "not done" }), el("td", { class: "n", text: "not done" })])); continue; }
+    const [s, m] = partScore(p);
+    t.appendChild(el("tr", {}, [el("td", { text: p + ". " + PARTS[p - 1].name }), el("td", { class: "n", text: s + "/" + m }), el("td", { class: "n", text: pct(s, m) })]));
+  }
+  const [s, m] = totals();
+  t.appendChild(el("tr", { class: "total" }, [el("td", { text: "Total" }), el("td", { class: "n", text: m ? s + "/" + m : "not done" }), el("td", { class: "n", text: m ? pct(s, m) : "not done" })]));
+}
+$("submitBtn").addEventListener("click", () => {
+  if (submitted || !allChecked()) return;
+  submitted = true; endTime = Date.now(); tick();
+  $("submitBtn").disabled = true; $("submitBtn").textContent = "Submitted"; $("revBack").hidden = true;
+  $("revEyebrow").textContent = "Submitted"; $("revTitle").textContent = "Well done, " + $("fn").value.trim();
+  $("revSub").textContent = "Time taken: " + elapsed() + ". You can tap a part number at the top to look back at your feedback.";
+  $("endBtn").hidden = true; $("endConfirm").hidden = true;
+  sendLive();
+});
+
+/* ---------- End my task early ---------- */
+$("endBtn").addEventListener("click", () => { if (!submitted) { $("endConfirm").hidden = false; $("endNo").focus(); } });
+$("endNo").addEventListener("click", () => { $("endConfirm").hidden = true; $("endBtn").focus(); });
+$("endYes").addEventListener("click", () => {
+  $("endConfirm").hidden = true;
+  if (submitted) return;
+  endedEarly = true; submitted = true; endTime = Date.now(); tick();
+  clearSel();
+  document.querySelectorAll("#app input.box").forEach(i => i.readOnly = true);
+  document.querySelectorAll("#app .stepper button").forEach(b => b.disabled = true);
+  document.querySelectorAll("#app .missing").forEach(e => e.classList.remove("missing"));
+  $("endBtn").hidden = true;
+  $("submitBtn").hidden = true; $("revBack").hidden = true;
+  $("revEyebrow").textContent = "Task ended"; $("revTitle").textContent = "Well done, " + $("fn").value.trim();
+  $("revSub").textContent = "Time taken: " + elapsed() + ". Your scores have been sent to your teacher. Parts you didn't check show as not done." + (ALL_PARTS.some(p => checked[p]) ? " You can tap a part number at the top to look back at your feedback." : "");
+  showScreen("review");
+  sendLive();
+});
+
+/* =====================================================================
+   LIVE SENDING (student → teacher's screen)
+   Each update holds the student's whole progress, so a missed update is
+   covered by the next. Unsent results are kept in this browser and resent
+   until the teacher's screen confirms them.
+   ===================================================================== */
+const OUTBOX = TASK_SLUG + ":outbox:" + ROOM;
+const attemptId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const DEVICE_KEY = TASK_SLUG + ":device";
+const deviceId = (() => { const d = store.get(DEVICE_KEY); if (typeof d === "string" && d) return d; const n = attemptId; store.set(DEVICE_KEY, n); return n; })();
+let seq = 0, sPeer = null, sConn = null, sOpening = false, sTry = 0, sTimer = null, unconfirmed = 0;
+
+function progressPayload() {
+  const r4 = x => Math.round(x * 10000) / 10000;
+  const parts = [1, 2, 3, 4, 5, 6].map(p => { if (!checked[p]) return null; const [s, m] = partScore(p); return r4(s / m); });
+  let overall = null;
+  if (submitted) { const [s, m] = totals(); overall = m ? r4(s / m) : null; }
+  return { type: "progress", room: ROOM, id: attemptId, device: deviceId, seq: ++seq, name: $("fn").value.trim(), cls: studentClass(), parts, overall, finished: submitted, endedEarly, submittedAt: submitted ? endTime : null, acked: false };
+}
+function allSent() { const o = store.get(OUTBOX); return !o || o.acked; }
+function sendLive() {
+  if (MODE !== "student") return;
+  const payload = progressPayload();
+  payload.savedAt = Date.now();
+  store.set(OUTBOX, payload);
+  outboxMem = payload;
+  flushOutbox();
+  updateSendStatus();
+}
+let outboxMem = null; // copy in memory in case browser storage is blocked
+function currentOutbox() { return store.get(OUTBOX) || outboxMem; }
+function flushOutbox() {
+  const o = currentOutbox();
+  if (!o || o.acked) return;
+  if (sConn && sConn.open) { try { sConn.send(o); unconfirmed++; } catch (e) {} }
+  else ensureConnection();
+}
+function scheduleRetry(resetPeer) {
+  clearTimeout(sTimer);
+  if (resetPeer && sPeer) { try { sPeer.destroy(); } catch (e) {} sPeer = null; }
+  sTry++;
+  sTimer = setTimeout(ensureConnection, Math.min(10000, 1000 * 2 ** Math.min(sTry, 4)));
+  updateSendStatus();
+}
+function ensureConnection() {
+  if (!liveLibReady()) { updateSendStatus(); return; }
+  if (!sPeer || sPeer.destroyed) {
+    const p = new Peer(peerOptions());
+    sPeer = p;
+    p.on("open", () => { if (p === sPeer) openTeacherConnection(); });
+    p.on("disconnected", () => { if (p === sPeer && !p.destroyed) setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (e) {} }, 2000); });
+    p.on("error", err => {
+      if (p !== sPeer) return;
+      sOpening = false;
+      if (err && err.type === "peer-unavailable") { sConn = null; scheduleRetry(false); } // teacher's screen not open yet
+      else scheduleRetry(true);
+    });
+    return;
+  }
+  if (sPeer.open && !sOpening && !(sConn && sConn.open)) openTeacherConnection();
+}
+function openTeacherConnection() {
+  sOpening = true;
+  const c = sPeer.connect(teacherPeerId(ROOM), { reliable: true });
+  sConn = c;
+  const giveUp = setTimeout(() => { if (!c.open) { sOpening = false; try { c.close(); } catch (e) {} if (sConn === c) sConn = null; scheduleRetry(false); } }, 12000);
+  c.on("open", () => { clearTimeout(giveUp); sOpening = false; sTry = 0; unconfirmed = 0; flushOutbox(); updateSendStatus(); });
+  c.on("data", d => {
+    if (!d || d.type !== "ack") return;
+    const o = currentOutbox();
+    unconfirmed = 0;
+    if (o && d.id === o.id && d.seq >= o.seq) { o.acked = true; store.set(OUTBOX, o); outboxMem = o; updateSendStatus(); }
+  });
+  c.on("close", () => { clearTimeout(giveUp); sOpening = false; if (sConn === c) sConn = null; if (!allSent()) scheduleRetry(false); updateSendStatus(); });
+  c.on("error", () => { clearTimeout(giveUp); sOpening = false; if (sConn === c) sConn = null; scheduleRetry(false); });
+}
+// Keep trying every few seconds while anything is unsent (e.g. the teacher's screen was closed).
+// If the connection still looks open but nothing is being confirmed, the teacher's screen has gone:
+// drop that connection and reconnect, so results arrive as soon as the screen is back.
+setInterval(() => {
+  if (MODE !== "student" || allSent()) return;
+  if (sConn && sConn.open && unconfirmed >= 2) {
+    const c = sConn; sConn = null; unconfirmed = 0;
+    try { c.close(); } catch (e) {}
+    ensureConnection();
+    return;
+  }
+  flushOutbox();
+}, 5000);
+window.addEventListener("online", () => { if (MODE === "student" && !allSent()) { sTry = 0; ensureConnection(); } });
+
+function updateSendStatus() {
+  if (MODE !== "student" || !started) return;
+  const o = currentOutbox();
+  const sent = !o || o.acked;
+  const pill = $("liveStat");
+  // Full wording, plus a short form that only shows on an upright phone (screen readers always get the full wording)
+  const say = (long, short, cls) => { pill.className = "live-stat" + cls; pill.replaceChildren(el("span", { class: "ls-long", text: long }), el("span", { class: "ls-short", "aria-hidden": "true", text: short })); };
+  if (!liveLibReady()) say("Can't reach your teacher's screen", "Not sent", "");
+  else if (sent) say("Sent to your teacher ✓", "✓ Sent", " ok");
+  else say("Waiting for your teacher's screen…", "Waiting…", "");
+  if (submitted) {
+    const s = $("saveStatus"); s.hidden = false;
+    if (sent && liveLibReady()) { s.className = "save ok"; s.textContent = "Sent to your teacher ✓"; }
+    else { s.className = "save wait"; s.textContent = "Waiting for your teacher's screen. Keep this page open and your results will send automatically."; }
+  }
+}
+
+/* ---------- Start the right page ---------- */
+if (MODE === "teacher") {
+  teacherInit();
+} else {
+  $("app").hidden = false;
+  document.title = TASK_TITLE;
+  if (LINK_CLASS) { $("classTag").hidden = false; $("classShow").textContent = LINK_CLASS; }
+  else { $("classField").hidden = false; $("cl").required = true; }
+  // A result from an earlier visit that never reached the teacher is sent now.
+  purgeExpired();
+  const leftover = store.get(OUTBOX);
+  if (leftover && !leftover.acked) { outboxMem = leftover; ensureConnection(); }
+}
+</script>
+</body>
+</html>
