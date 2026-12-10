@@ -6,7 +6,6 @@
 <title>Tree Diagrams Review</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Lexend:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,600;1,500&display=swap">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 /* Layout: exercise-book page on graph paper (matches the Venn task); one part per screen with a sticky progress strip. */
 :root{
@@ -256,6 +255,13 @@ input.box.missing,.tslot.missing{background:var(--miss-soft)}
 .conn.wait .dot{background:var(--miss)}
 .conn.bad .dot{background:var(--bad)}
 .conn.bad{color:var(--bad)}
+.t-warn{color:var(--bad);font-weight:500}
+.linkbtn{font:inherit;color:var(--accent);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+#tSaved h2{font-size:1.15rem;margin-top:8px}
+.saved-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px;margin-top:10px}
+.saved-btn{display:grid;gap:2px;text-align:left;font:500 .95rem var(--f-body);color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+.saved-btn b{font-family:var(--f-display);font-size:1.1rem}
+.saved-btn:hover{border-color:var(--accent)}
 .res-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 /* Name column stays in view while the results table scrolls sideways on a narrow screen */
 table.res th:first-child,table.res td.name{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
@@ -423,21 +429,23 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
   <section id="t-setup">
     <div class="hero">
       <h1>Tree Diagrams Review</h1>
-      <p class="muted">Teacher screen. Start a session for your class, share the student link, and watch results arrive live on this screen.</p>
+      <p class="muted">Teacher screen. Start a class (or open a saved one), share the student link, and watch results arrive live on this screen.</p>
     </div>
     <div class="panel">
       <div class="panel-head"><h2>Start a class</h2><p class="muted">Type your class, then press Start.</p></div>
       <form class="form" id="tForm" autocomplete="off">
         <div class="field"><label for="tcl">Class</label><input id="tcl" maxlength="20" placeholder="Year.Class (e.g. 9.1)"></div>
       </form>
-      <p class="muted">Results are kept only while this task is running and are removed when you press <strong>Clear</strong>, or automatically after 24 hours.<br>Nothing is stored online.</p>
-      <p class="muted" id="expiredMsg" role="status" hidden>The last class's results were removed automatically after 24 hours.</p>
+      <p class="muted">Results stay on this laptop until you press <strong>Clear</strong>, or for 14 days after you start the class.<br>Results pass through Firebase and are deleted as soon as they arrive.</p>
+      <p class="muted" id="expiredMsg" role="status" hidden></p>
       <div class="nav"><span></span><button class="btn primary" id="tStart" disabled>Start</button></div>
+      <div id="tSaved"></div>
     </div>
   </section>
 
   <section id="t-live" hidden style="display:grid;gap:18px">
     <div class="panel no-print">
+      <div class="nav"><button class="btn" id="tBack" type="button">← All classes</button></div>
       <div class="panel-head"><span class="eyebrow">Student link</span><h2 id="tLinkTitle">Share this link with your class</h2>
         <p class="muted">Display this link or paste it into Teams, Connect or OneNote. Keep this tab open during the lesson.</p></div>
       <div class="link-row">
@@ -445,6 +453,10 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
         <button class="btn primary" id="copyBtn" type="button">Copy</button>
         <span class="copy-msg" id="copyMsg" role="status"></span>
       </div>
+      <p class="t-warn" id="tTaken" role="alert" hidden>This class's link belongs to another browser or laptop, so results can't come here. Open the class in the browser you started it in, or <button class="linkbtn" id="newRoomBtn" type="button">make a new link</button> (students would need the new link).</p>
+      <p class="t-warn" id="tOff" role="status" hidden>Can't reach Firebase (the live results service). Check this laptop is online. Results will arrive once it reconnects.</p>
+      <p class="muted" id="tLeft"></p>
+      <p class="muted">Next lesson, open this class again from your saved classes and share the same link.</p>
     </div>
 
     <div class="panel">
@@ -460,7 +472,6 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
         <button class="btn" id="dlBtn" type="button">Download results</button>
         <button class="btn" id="printBtn" type="button">Print</button>
         <button class="btn danger" id="clearBtn" type="button">Clear</button>
-        <button class="btn" id="newRoomBtn" type="button" hidden>Start with a new room code</button>
       </div>
       <div class="confirm no-print" id="clearConfirm" hidden>
         <span>Clear all results for this class? This cannot be undone. Download them first if you need them.</span>
@@ -491,65 +502,100 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
-// Results are only kept while a task is running: removed on Clear, or automatically 24 hours after the class started.
-const KEEP_MS = 24 * 60 * 60 * 1000;
+// Results are kept in this browser for 14 days after a class is started (or until Clear).
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KEEP_MS = 14 * DAY_MS;
 function purgeExpired() {
-  let removedCurrent = false;
+  const gone = [];
   try {
-    const now = Date.now(), cur = store.get(TASK_SLUG + ":current-room");
+    const now = Date.now();
     Object.keys(localStorage).forEach(k => {
       if (k.startsWith(TASK_SLUG + ":room:")) {
         const v = store.get(k);
         if (!v || typeof v.created !== "number" || now - v.created > KEEP_MS) {
           localStorage.removeItem(k);
-          if (v && v.room === cur) removedCurrent = true;
+          if (MODE === "teacher") tFbDel(k.slice((TASK_SLUG + ":room:").length));
+          if (v && v.cls) gone.push(v.cls);
         }
       } else if (k.startsWith(TASK_SLUG + ":outbox:") || k.startsWith(TASK_SLUG + ":attempt:")) {
         const v = store.get(k);
         if (!v || typeof v.savedAt !== "number" || now - v.savedAt > KEEP_MS) localStorage.removeItem(k);
       }
     });
+    const cur = store.get(TASK_SLUG + ":current-room");
     if (cur && !store.get(TASK_SLUG + ":room:" + cur)) localStorage.removeItem(TASK_SLUG + ":current-room");
   } catch (e) {}
-  return removedCurrent;
+  return gone;
 }
-// Connection settings. The default uses the free PeerJS service, which only introduces browsers to each other.
-function peerOptions() { return { debug: 0 }; }
-const liveLibReady = () => typeof window.Peer === "function";
-const teacherPeerId = room => TASK_SLUG + "-" + room;
+// Live connection: Firebase Realtime Database over plain HTTPS, so results cross the staff and student
+// wireless networks. Students only drop their results in; this laptop reads them, then deletes them.
+const FB = { key: "AIzaSyB6j84RQmvP6kDgtduqy1A6cVq-6mCDUVI", db: "https://dw-maths-live-default-rtdb.asia-southeast1.firebasedatabase.app" };
+const FB_TASK = "tree";
+const FB_AUTH = "https://identitytoolkit.googleapis.com/v1/", FB_TOKEN = "https://securetoken.googleapis.com/v1/";
+function fbUrl(p, tok) { return FB.db + "/" + FB_TASK + "/" + p + ".json" + (tok ? "?auth=" + encodeURIComponent(tok) : ""); }
+async function fbReq(method, p, body, tok) {
+  const o = { method, cache: "no-store" }; if (body !== undefined) o.body = JSON.stringify(body);
+  const r = await fetch(fbUrl(p, tok), o);
+  if (!r.ok) { const e = new Error("fb " + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+function fbMsg(d) { const p = JSON.stringify(d); return p.length < 5900 ? { p, t: Date.now() } : null; }
+const ID_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
+function randCode(n) {
+  const r = new Uint32Array(n); let s = "";
+  try { crypto.getRandomValues(r); } catch (e) { for (let i = 0; i < n; i++) r[i] = Math.floor(Math.random() * 1e9); }
+  for (let i = 0; i < n; i++) s += ID_ABC[r[i] % ID_ABC.length];
+  return s;
+}
 
 /* =====================================================================
    TEACHER SCREEN
+   Each class is saved in this browser for 14 days (or until Clear), with its own link.
    ===================================================================== */
 const CUR_KEY = TASK_SLUG + ":current-room";
 const roomKey = r => TASK_SLUG + ":room:" + r;
+const T_AUTH = TASK_SLUG + ":fb-auth", T_DEL = TASK_SLUG + ":fb-delete";
 let TS = null;                 // { room, cls, created, rows: { key: row } }
-let tPeer = null, tRetry = 0, tTimer = null;
+let tRetry = 0, tTimer = null, tES = null, tTok = null, tTokExp = 0;
 
-function newRoomCode() {
-  const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
-  let s = "";
-  const r = new Uint32Array(6);
-  try { crypto.getRandomValues(r); } catch (e) { for (let i = 0; i < 6; i++) r[i] = Math.floor(Math.random() * 1e9); }
-  for (let i = 0; i < 6; i++) s += A[r[i] % A.length];
-  return s;
-}
+function newRoomCode() { return randCode(6); }
 function saveTS() { if (!TS) return; store.set(roomKey(TS.room), TS); store.set(CUR_KEY, TS.room); }
 const nameKey = n => String(n || "").trim().replace(/\s+/g, " ").toLowerCase();
 const pctNum = v => (typeof v === "number" ? Math.round(v * 100) : null);
 const band = p => (p === null ? "" : p >= 76 ? "g" : p >= 50 ? "o" : "r");
 const timeStr = ms => { try { return new Date(ms).toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
 const dateStr = ms => { const d = new Date(ms); return String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + d.getFullYear(); };
+const dayStr = ms => { try { return new Date(ms).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }); } catch (e) { return ""; } };
+const daysLeft = v => Math.max(0, Math.ceil((v.created + KEEP_MS - Date.now()) / DAY_MS));
+const leftTxt = v => { const d = daysLeft(v); return d <= 1 ? "Removed within a day" : "Removed in " + d + " days"; };
 
 function studentLink() {
   const base = (location.origin && location.origin !== "null" ? location.origin + location.pathname : location.href.split(/[?#]/)[0]);
   return base + "?room=" + TS.room + "&class=" + encodeURIComponent(TS.cls);
 }
+function savedClasses() {
+  const out = [];
+  try { Object.keys(localStorage).forEach(k => { if (k.startsWith(TASK_SLUG + ":room:")) { const v = store.get(k); if (v && v.room && v.rows) out.push(v); } }); } catch (e) {}
+  return out.sort((a, b) => b.created - a.created);
+}
+function goneNote(gone) {
+  if (!gone.length) return;
+  const m = $("expiredMsg");
+  m.textContent = (gone.length === 1 ? "Class " + gone[0] + "'s results were" : "Classes " + gone.join(", ") + "' results were") + " removed automatically after 14 days.";
+  m.hidden = false;
+}
 
 function teacherInit() {
   $("teacher").hidden = false;
-  if (purgeExpired()) $("expiredMsg").hidden = false;
-  setInterval(() => { if (TS && typeof TS.created === "number" && Date.now() - TS.created > KEEP_MS) { endClass(); $("expiredMsg").hidden = false; } }, 60 * 1000);
+  goneNote(purgeExpired());
+  tFbDelRun();
+  setInterval(() => {
+    const gone = purgeExpired();
+    if (TS && !store.get(roomKey(TS.room))) { tStop(); TS = null; store.del(CUR_KEY); showSetup(); }
+    goneNote(gone); tFbDelRun();
+    if (TS) $("tLeft").textContent = leftTxt(TS) + " (14 days after it was started). Download results to keep a copy.";
+    else listSaved();
+  }, 60 * 1000);
   const cur = store.get(CUR_KEY);
   const saved = cur ? store.get(roomKey(cur)) : null;
   if (saved && saved.room && saved.rows) { TS = saved; showLive(); } else showSetup();
@@ -557,6 +603,25 @@ function teacherInit() {
 function showSetup() {
   $("t-setup").hidden = false; $("t-live").hidden = true;
   $("tcl").value = ""; $("tStart").disabled = true;
+  listSaved();
+}
+function listSaved() {
+  const box = $("tSaved"), list = savedClasses();
+  box.replaceChildren();
+  if (!list.length) return;
+  box.appendChild(el("h2", { text: "Your saved classes" }));
+  const wrap = el("div", { class: "saved-list" });
+  list.forEach(v => {
+    const rows = Object.values(v.rows || {});
+    const names = new Set(rows.map(r => nameKey(r.name))), fin = new Set(rows.filter(r => r.finished).map(r => nameKey(r.name)));
+    const b = el("button", { type: "button", class: "saved-btn" }, [
+      el("b", { text: "Class " + v.cls }),
+      el("span", { text: names.size + (names.size === 1 ? " student" : " students") + " · " + fin.size + " finished" }),
+      el("span", { class: "muted", text: "Started " + dayStr(v.created) + " · " + leftTxt(v) })]);
+    b.addEventListener("click", () => { TS = store.get(roomKey(v.room)) || v; $("expiredMsg").hidden = true; saveTS(); showLive(); });
+    wrap.appendChild(b);
+  });
+  box.appendChild(wrap);
 }
 $("tcl").addEventListener("input", () => $("tStart").disabled = !$("tcl").value.trim());
 $("tForm").addEventListener("submit", e => { e.preventDefault(); if ($("tcl").value.trim()) $("tStart").click(); });
@@ -573,10 +638,13 @@ function showLive() {
   $("tLinkTitle").textContent = "Share this link with " + TS.cls;
   $("tResTitle").textContent = "Live results · " + TS.cls;
   $("printTitle").textContent = TASK_TITLE + " · " + TS.cls + " · " + new Date().toLocaleDateString("en-AU");
-  $("newRoomBtn").hidden = true;
+  $("tLeft").textContent = leftTxt(TS) + " (14 days after it was started). Download results to keep a copy.";
+  $("tTaken").hidden = true; $("tOff").hidden = true;
   renderTable();
-  startTeacherPeer();
+  tRetry = 0; tListen();
+  window.scrollTo(0, 0);
 }
+$("tBack").addEventListener("click", () => { tStop(); TS = null; store.del(CUR_KEY); showSetup(); window.scrollTo(0, 0); });
 $("copyBtn").addEventListener("click", () => {
   const txt = $("linkOut").value, done = () => { $("copyMsg").textContent = "Copied"; setTimeout(() => $("copyMsg").textContent = "", 2500); };
   const fallback = () => { const i = $("linkOut"); i.focus(); i.select(); try { document.execCommand("copy"); done(); } catch (e) { $("copyMsg").textContent = "Select the link and copy it"; } };
@@ -587,49 +655,85 @@ function setConn(state, text) {
   const c = $("conn");
   c.className = "conn " + ({ live: "live", wait: "wait", bad: "bad" }[state] || "wait");
   $("connText").textContent = text;
+  $("tOff").hidden = state !== "bad" || !$("tTaken").hidden;
 }
-function teacherBackoff() { return Math.min(15000, 1000 * 2 ** Math.min(tRetry, 4)); }
-function startTeacherPeer() {
-  clearTimeout(tTimer);
-  if (!liveLibReady()) { setConn("bad", "The live connection did not load. Check the internet connection, then refresh this page."); return; }
-  if (tPeer && !tPeer.destroyed) { try { tPeer.destroy(); } catch (e) {} }
-  setConn("wait", "Connecting…");
-  const p = new Peer(teacherPeerId(TS.room), peerOptions());
-  tPeer = p;
-  p.on("open", () => { if (p !== tPeer) return; tRetry = 0; setConn("live", "Live: students can connect"); });
-  p.on("connection", c => {
-    c.on("data", d => onStudentData(c, d));
-  });
-  p.on("disconnected", () => {
-    if (p !== tPeer || p.destroyed) return;
-    setConn("wait", "Reconnecting…");
-    tTimer = setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (e) { startTeacherPeer(); } }, teacherBackoff());
-    tRetry++;
-  });
-  p.on("error", err => {
-    if (p !== tPeer) return;
-    const type = err && err.type;
-    if (type === "peer-unavailable") return;
-    tRetry++;
-    if (type === "unavailable-id") {
-      // Usually this screen was just refreshed and the old connection has not closed yet. Try again shortly.
-      if (tRetry <= 6) { setConn("wait", "Reconnecting…"); try { p.destroy(); } catch (e) {} tTimer = setTimeout(startTeacherPeer, 2500 * tRetry); }
-      else { setConn("bad", "This room code is already open on another screen."); $("newRoomBtn").hidden = false; }
-      return;
-    }
-    setConn("wait", "Reconnecting…");
-    try { p.destroy(); } catch (e) {}
-    tTimer = setTimeout(startTeacherPeer, teacherBackoff());
-  });
+// This laptop signs in to Firebase anonymously (no account needed), so only it can read and delete its classes' results.
+async function tAuth() {
+  if (tTok && Date.now() < tTokExp - 300000) return tTok;
+  const a = store.get(T_AUTH);
+  if (a && a.rt) {
+    const r = await fetch(FB_TOKEN + "token?key=" + FB.key, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(a.rt) });
+    if (r.ok) { const j = await r.json(); tTok = j.id_token; tTokExp = Date.now() + (Number(j.expires_in) || 3600) * 1000; if (j.refresh_token && j.refresh_token !== a.rt) { a.rt = j.refresh_token; store.set(T_AUTH, a); } return tTok; }
+    if (r.status >= 500) throw new Error("auth " + r.status);
+  }
+  const r = await fetch(FB_AUTH + "accounts:signUp?key=" + FB.key, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) });
+  if (!r.ok) throw new Error("auth " + r.status);
+  const j = await r.json(); store.set(T_AUTH, { rt: j.refreshToken, uid: j.localId });
+  tTok = j.idToken; tTokExp = Date.now() + (Number(j.expiresIn) || 3600) * 1000; return tTok;
 }
-window.addEventListener("online", () => { if (MODE === "teacher" && TS && (!tPeer || tPeer.destroyed || tPeer.disconnected)) startTeacherPeer(); });
+function tStop() { clearTimeout(tTimer); if (tES) { try { tES.close(); } catch (e) {} tES = null; } }
+function tReply(room, dev, x) { const m = fbMsg(x); if (!m) return; tAuth().then(tok => fbReq("POST", room + "/out/" + dev, m, tok)).catch(() => {}); }
+const tSeen = {};
+function tHandle(room, key, msg) {
+  if (!msg || !TS || TS.room !== room || tSeen[key]) return;
+  tSeen[key] = 1;
+  let d = null; try { d = JSON.parse(msg.p); } catch (e) {}
+  const dev = d && typeof d.device === "string" && /^[A-Z2-9]{10}$/.test(d.device) ? d.device : null;
+  if (d && dev) onStudentData({ send: x => tReply(room, dev, x) }, d);
+  tAuth().then(tok => fbReq("DELETE", room + "/in/" + key, undefined, tok)).catch(() => { delete tSeen[key]; });
+}
+function tOnEv(es, room, e) {
+  if (es !== tES) return;
+  let v; try { v = JSON.parse(e.data); } catch (x) { return; }
+  if (!v) return;
+  const parts = String(v.path || "/").split("/").filter(Boolean);
+  if (!parts.length) { if (v.data && typeof v.data === "object") for (const k of Object.keys(v.data)) tHandle(room, k, v.data[k]); }
+  else if (parts.length === 1 && e.type === "put" && v.data && typeof v.data === "object") tHandle(room, parts[0], v.data);
+}
+async function tListen() {
+  tStop(); setConn("wait", "Connecting…");
+  if (!TS) return;
+  const room = TS.room;
+  try {
+    const tok = await tAuth(); if (!TS || TS.room !== room) return;
+    const a = store.get(T_AUTH) || {};
+    try { await fbReq("PUT", room + "/owner", a.uid, tok); }
+    catch (e) { if (e.status === 401 || e.status === 403) { $("tTaken").hidden = false; setConn("bad", "Not connected"); return; } throw e; }
+    if (!TS || TS.room !== room) return;
+    $("tTaken").hidden = true;
+    const es = new EventSource(fbUrl(room + "/in", tok)); tES = es;
+    es.addEventListener("open", () => { if (es !== tES) return; tRetry = 0; setConn("live", "Live: students can join"); });
+    es.addEventListener("put", e => tOnEv(es, room, e)); es.addEventListener("patch", e => tOnEv(es, room, e));
+    const again = d => { if (es !== tES) return; tStop(); setConn("bad", "Not connected. Trying again…"); tTimer = setTimeout(tListen, d); };
+    es.addEventListener("auth_revoked", () => { tTok = null; again(500); });
+    es.addEventListener("cancel", () => { tTok = null; again(3000); });
+    es.onerror = () => again(Math.min(30000, 2000 * Math.pow(2, tRetry++)));
+    tTimer = setTimeout(() => { if (es === tES) { tTok = null; tListen(); } }, Math.max(60000, tTokExp - Date.now() - 360000));
+  } catch (e) {
+    if (!TS || TS.room !== room) return;
+    setConn("bad", "Not connected. Trying again…");
+    tTimer = setTimeout(tListen, Math.min(30000, 2000 * Math.pow(2, tRetry++)));
+  }
+}
+window.addEventListener("online", () => { if (MODE === "teacher" && TS) { tRetry = 0; tListen(); } tFbDelRun(); });
+// Remove a class's data from Firebase (Clear, new link, or the 14-day removal); retried later if this laptop is offline.
+function tFbDel(room) { if (!room) return; const L = store.get(T_DEL) || []; if (L.indexOf(room) < 0) { L.push(room); store.set(T_DEL, L); } tFbDelRun(); }
+async function tFbDelRun() {
+  const L = store.get(T_DEL) || []; if (!L.length) return;
+  let tok; try { tok = await tAuth(); } catch (e) { return; }
+  const drop = room => { const M = (store.get(T_DEL) || []).filter(x => x !== room); if (M.length) store.set(T_DEL, M); else store.del(T_DEL); };
+  for (const room of L.slice()) {
+    try { await fbReq("DELETE", room, undefined, tok); drop(room); }
+    catch (e) { if (e.status === 401 || e.status === 403) drop(room); }
+  }
+}
 
 $("newRoomBtn").addEventListener("click", () => {
   if (!TS) return;
   const old = TS.room;
   TS.room = newRoomCode();
-  store.del(roomKey(old)); saveTS();
-  tRetry = 0; showLive();
+  store.del(roomKey(old)); tFbDel(old); saveTS();
+  showLive();
 });
 
 function onStudentData(conn, d) {
@@ -749,11 +853,10 @@ $("clearNo").addEventListener("click", () => { $("clearConfirm").hidden = true; 
 $("clearYes").addEventListener("click", () => { endClass(); });
 function endClass() {
   $("clearConfirm").hidden = true;
-  clearTimeout(tTimer);
-  if (tPeer) { try { tPeer.destroy(); } catch (e) {} tPeer = null; }
-  if (TS) store.del(roomKey(TS.room));
+  tStop();
+  if (TS) { store.del(roomKey(TS.room)); tFbDel(TS.room); }
   store.del(CUR_KEY); TS = null;
-  showSetup();
+  showSetup(); window.scrollTo(0, 0);
 }
 
 /* =====================================================================
@@ -1399,7 +1502,7 @@ const OUTBOX = TASK_SLUG + ":outbox:" + ROOM;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 let attemptId = newId();
 const DEVICE_KEY = TASK_SLUG + ":device";
-const deviceId = (() => { const d = store.get(DEVICE_KEY); if (typeof d === "string" && d) return d; const n = newId(); store.set(DEVICE_KEY, n); return n; })();
+const deviceId = (() => { const d = store.get(DEVICE_KEY); if (typeof d === "string" && /^[A-Z2-9]{10}$/.test(d)) return d; const n = randCode(10); store.set(DEVICE_KEY, n); return n; })();
 
 /* ---------- Tries ----------
    A try keeps its id if the student reloads part-way through (same row on the teacher's screen).
@@ -1422,7 +1525,8 @@ $("retryBtn").addEventListener("click", () => {
   leavingForRetry = true;
   location.reload();
 });
-let seq = 0, sPeer = null, sConn = null, sOpening = false, sTry = 0, sTimer = null, unconfirmed = 0;
+let seq = 0, stBusy = false, lastPostFailed = false;
+const sentAt = {};
 
 function progressPayload() {
   const r4 = x => Math.round(x * 10000) / 10000;
@@ -1449,68 +1553,41 @@ function sendLive() {
   const b = getBox();
   b.items[attemptId] = payload; b.savedAt = payload.savedAt = Date.now();
   saveBox(b);
-  flushOutbox();
+  ensureConnection();
   updateSendStatus();
 }
-function flushOutbox() {
-  const list = pending();
-  if (!list.length) return;
-  if (sConn && sConn.open) { list.forEach(o => { try { sConn.send(o); } catch (e) {} }); unconfirmed++; }
-  else ensureConnection();
+// Each unconfirmed try is posted to Firebase (resent every 8 seconds until the teacher's screen confirms it).
+async function flushOutbox() {
+  for (const o of pending()) {
+    const k = o.id + ":" + o.seq;
+    if (sentAt[k] && Date.now() - sentAt[k] < 8000) continue;
+    sentAt[k] = Date.now();
+    const m = fbMsg(o); if (!m) continue;
+    try { await fbReq("POST", ROOM + "/in", m); lastPostFailed = false; }
+    catch (e) { lastPostFailed = !e.status; } // no status = no network; 401 = the teacher's screen hasn't opened this class yet
+  }
 }
-function scheduleRetry(resetPeer) {
-  clearTimeout(sTimer);
-  if (resetPeer && sPeer) { try { sPeer.destroy(); } catch (e) {} sPeer = null; }
-  sTry++;
-  sTimer = setTimeout(ensureConnection, Math.min(10000, 1000 * 2 ** Math.min(sTry, 4)));
+// Replies from the teacher's screen; only checked while something is waiting.
+async function stPoll() {
+  let got; try { got = await fbReq("GET", ROOM + "/out/" + deviceId); } catch (e) { return; }
+  if (!got || typeof got !== "object") return;
+  for (const k of Object.keys(got)) {
+    let d = null; try { d = JSON.parse(got[k] && got[k].p); } catch (e) {}
+    if (d && d.type === "ack") {
+      const b = getBox(), o = b.items[d.id];
+      if (o && d.seq >= o.seq && !o.acked) { o.acked = true; saveBox(b); }
+    }
+    fbReq("DELETE", ROOM + "/out/" + deviceId + "/" + k).catch(() => {});
+  }
   updateSendStatus();
 }
-function ensureConnection() {
-  if (!liveLibReady()) { updateSendStatus(); return; }
-  if (!sPeer || sPeer.destroyed) {
-    const p = new Peer(peerOptions());
-    sPeer = p;
-    p.on("open", () => { if (p === sPeer) openTeacherConnection(); });
-    p.on("disconnected", () => { if (p === sPeer && !p.destroyed) setTimeout(() => { try { if (!p.destroyed) p.reconnect(); } catch (e) {} }, 2000); });
-    p.on("error", err => {
-      if (p !== sPeer) return;
-      sOpening = false;
-      if (err && err.type === "peer-unavailable") { sConn = null; scheduleRetry(false); } // teacher's screen not open yet
-      else scheduleRetry(true);
-    });
-    return;
-  }
-  if (sPeer.open && !sOpening && !(sConn && sConn.open)) openTeacherConnection();
+async function ensureConnection() {
+  if (MODE !== "student" || stBusy || allSent()) return;
+  stBusy = true;
+  try { await flushOutbox(); await stPoll(); } finally { stBusy = false; updateSendStatus(); }
 }
-function openTeacherConnection() {
-  sOpening = true;
-  const c = sPeer.connect(teacherPeerId(ROOM), { reliable: true });
-  sConn = c;
-  const giveUp = setTimeout(() => { if (!c.open) { sOpening = false; try { c.close(); } catch (e) {} if (sConn === c) sConn = null; scheduleRetry(false); } }, 12000);
-  c.on("open", () => { clearTimeout(giveUp); sOpening = false; sTry = 0; unconfirmed = 0; flushOutbox(); updateSendStatus(); });
-  c.on("data", d => {
-    if (!d || d.type !== "ack") return;
-    const b = getBox(), o = b.items[d.id];
-    unconfirmed = 0;
-    if (o && d.seq >= o.seq) { o.acked = true; saveBox(b); updateSendStatus(); }
-  });
-  c.on("close", () => { clearTimeout(giveUp); sOpening = false; if (sConn === c) sConn = null; if (!allSent()) scheduleRetry(false); updateSendStatus(); });
-  c.on("error", () => { clearTimeout(giveUp); sOpening = false; if (sConn === c) sConn = null; scheduleRetry(false); });
-}
-// Keep trying every few seconds while anything is unsent (e.g. the teacher's screen was closed).
-// If the connection still looks open but nothing is being confirmed, the teacher's screen has gone:
-// drop that connection and reconnect, so results arrive as soon as the screen is back.
-setInterval(() => {
-  if (MODE !== "student" || allSent()) return;
-  if (sConn && sConn.open && unconfirmed >= 2) {
-    const c = sConn; sConn = null; unconfirmed = 0;
-    try { c.close(); } catch (e) {}
-    ensureConnection();
-    return;
-  }
-  flushOutbox();
-}, 5000);
-window.addEventListener("online", () => { if (MODE === "student" && !allSent()) { sTry = 0; ensureConnection(); } });
+setInterval(ensureConnection, 2000);
+window.addEventListener("online", () => { if (MODE === "student") { for (const k in sentAt) delete sentAt[k]; ensureConnection(); } });
 
 function updateSendStatus() {
   if (MODE !== "student" || !started) return;
@@ -1519,12 +1596,12 @@ function updateSendStatus() {
   const pill = $("liveStat");
   // Full wording, plus a short form that only shows on an upright phone (screen readers always get the full wording)
   const say = (long, short, cls) => { pill.className = "live-stat" + cls; pill.replaceChildren(el("span", { class: "ls-long", text: long }), el("span", { class: "ls-short", "aria-hidden": "true", text: short })); };
-  if (!liveLibReady()) say("Can't reach your teacher's screen", "Not sent", "");
+  if (!sent && lastPostFailed) say("Can't reach the live results. Keep this page open", "Not sent", "");
   else if (sent) say("Sent to your teacher ✓", "✓ Sent", " ok");
   else say("Waiting for your teacher's screen…", "Waiting…", "");
   if (submitted) {
     const s = $("saveStatus"); s.hidden = false;
-    if (sent && liveLibReady()) { s.className = "save ok"; s.textContent = "Sent to your teacher ✓"; }
+    if (sent) { s.className = "save ok"; s.textContent = "Sent to your teacher ✓"; }
     else { s.className = "save wait"; s.textContent = "Waiting for your teacher's screen. Keep this page open and your results will send automatically."; }
   }
 }
