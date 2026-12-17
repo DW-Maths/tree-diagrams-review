@@ -235,10 +235,24 @@ body.has-calc #app{padding-bottom:88px}
 .calc:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .calc-head{display:flex;align-items:center;justify-content:space-between;font-family:var(--f-display)}
 .calc-x{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 1.2rem var(--f-body);cursor:pointer;line-height:1}
-.calc-screen{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:right;min-height:84px;display:grid;align-content:end;gap:2px;overflow-wrap:anywhere}
-.calc-expr{font:500 .9rem var(--f-body);color:var(--muted);min-height:1.3em}
+.calc-screen{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:right;min-height:112px;display:grid;align-content:end;justify-items:end;gap:4px;overflow:hidden}
+.calc-expr,.calc-res,.calc-more{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:3px;max-width:100%}
+.calc-expr{font:500 .9rem var(--f-math);color:var(--muted);min-height:1.3em}
 .calc-res{font:600 1.6rem var(--f-math);color:var(--ink);font-variant-numeric:tabular-nums}
-.calc-more{font:500 1rem var(--f-math);color:var(--accent);min-height:1.2em}
+.calc-more{font:500 1.05rem var(--f-math);color:var(--accent);min-height:1.2em}
+.calc .cs{white-space:pre}
+.calc .eqs{margin-right:2px}
+/* stacked fractions on the calculator screen: top box, line, bottom box */
+.cf{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.1;margin:0 2px}
+.cf-b{min-width:1.1em;padding:0 3px;text-align:center;border-radius:4px}
+.cf-b.empty{border:1.5px dashed var(--line);min-width:1.7em}
+.cf-b.on{outline:2px solid var(--accent);outline-offset:0;background:var(--accent-soft)}
+.cf-bar{align-self:stretch;height:0;border-top:1.5px solid currentColor;margin:1px 0}
+.cf.sm{font-size:.95em}
+/* the fraction key: two small boxes stacked with a line between */
+.kfrac{display:inline-flex;flex-direction:column;align-items:center;gap:2px;vertical-align:middle}
+.kfrac i{display:block;width:13px;height:10px;border:1.5px solid currentColor;border-radius:2px}
+.kfrac b{display:block;width:19px;height:0;border-top:2px solid currentColor}
 .calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .calc-keys button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:600 1.1rem var(--f-body);cursor:pointer;touch-action:manipulation}
 .calc-keys button.op{color:var(--accent);border-color:var(--accent)}
@@ -253,7 +267,8 @@ body.has-calc #app{padding-bottom:88px}
   .calc{bottom:8px;gap:6px 10px;padding:8px 10px;width:min(520px,calc(100vw - 32px));grid-template-columns:170px 1fr;align-items:start}
   .calc-head{grid-column:1/-1}
   .calc-head{font-size:.9rem}.calc-x{width:30px;height:30px}
-  .calc-screen{min-height:54px;padding:4px 8px}.calc-res{font-size:1.25rem}.calc-expr,.calc-more{font-size:.85rem}
+  .calc-screen{min-height:92px;padding:4px 8px}.calc-res{font-size:1.2rem}.calc-expr,.calc-more{font-size:.85rem}
+  .kfrac i{height:8px}
   .calc-keys{gap:4px}.calc-keys button{min-height:32px;font-size:1rem}
 }
 .calc{max-height:calc(100vh - 16px);overflow:auto}
@@ -1714,7 +1729,10 @@ const CALC = (() => {
     return (neg && s !== "0" ? "−" : "") + s;
   }
   function show(v) {
-    if (v.dec) return { main: decStr(v), more: "" };
+    if (v.dec) {                                       // decimal answer, then its fraction in simplest form
+      const sign = v.n < 0n ? "−" : "", n = v.n < 0n ? -v.n : v.n, g = bgcd(n, v.d), sd = v.d / g;
+      return { main: decStr(v), more: sd === 1n || n === 0n ? "" : "= " + sign + (n / g) + "/" + sd };
+    }
     if (v.d === 1n) return { main: (v.n < 0n ? "−" + (-v.n) : String(v.n)), more: "" };
     const sign = v.n < 0n ? "−" : "", n = v.n < 0n ? -v.n : v.n, g = bgcd(n, v.d);
     const main = sign + n + "/" + v.d;
@@ -1726,40 +1744,81 @@ const CALC = (() => {
 })();
 (() => {
   const btn = $("calcBtn"), pane = $("calc"), keys = $("calcKeys");
-  let expr = "", fresh = false, lastRes = null;
+  // The sum being typed: plain characters, plus fractions typed into two stacked boxes.
+  // { t: "c", s: "7" } or { t: "f", n: "8", d: "10", at: "n" | "d" | null }  (at = the box being typed in)
+  let items = [], fresh = false, last = null;
+  const active = () => { const it = items[items.length - 1]; return it && it.t === "f" && it.at ? it : null; };
+  const toText = list => list.map(it => it.t === "f" ? it.n + "/" + it.d : it.s).join("");
+  const fromText = s => { const out = []; const re = /(\d+)\/(\d+)|./g; let m; while ((m = re.exec(s))) out.push(m[1] ? { t: "f", n: m[1], d: m[2], at: null } : { t: "c", s: m[0] }); return out; };
+  // stacked fraction: two boxes, one above the other
+  const frac = (n, d, at, small) => {
+    const top = el("span", { class: "cf-b" + (at === "n" ? " on" : "") + (n === "" ? " empty" : ""), text: n || "\u00a0" });
+    const bot = el("span", { class: "cf-b" + (at === "d" ? " on" : "") + (d === "" ? " empty" : ""), text: d || "\u00a0" });
+    return el("span", { class: "cf" + (small ? " sm" : ""), role: "img", "aria-label": (n || "blank") + " over " + (d || "blank") }, [top, el("span", { class: "cf-bar" }), bot]);
+  };
+  const render = (list, small) => list.map(it => it.t === "f" ? frac(it.n, it.d, it.at, small) : el("span", { class: "cs", text: it.s }));
+  // an answer string such as "56/90", "−2/9", "0.21" or "= 28/45", drawn with stacked fractions
+  const renderAns = s => { const m = String(s).match(/^(=\s*)?(−?)(\d+)\/(\d+)$/); if (!m) return [el("span", { class: "cs", text: s })];
+    return [m[1] ? el("span", { class: "cs eqs", text: "=" }) : null, m[2] ? el("span", { class: "cs", text: "−" }) : null, frac(m[3], m[4], null)].filter(Boolean); };
+  function draw(res, more) {
+    if (fresh) { $("calcExpr").replaceChildren(...render(items, true), el("span", { class: "cs", text: " =" })); $("calcRes").replaceChildren(...renderAns(res)); $("calcMore").replaceChildren(...(more ? renderAns(more) : [])); }
+    else { $("calcExpr").replaceChildren(); $("calcRes").replaceChildren(...(items.length ? render(items) : [el("span", { class: "cs", text: "0" })])); $("calcMore").replaceChildren(); }
+  }
+  function close() { const a = active(); if (a) a.at = null; }
+  function fracKey() {
+    const a = active();
+    if (a) { if (a.at === "n") a.at = "d"; return; }
+    // digits just typed become the top number (not a decimal like 0.5)
+    let i = items.length; while (i > 0 && items[i - 1].t === "c" && /[0-9]/.test(items[i - 1].s)) i--;
+    const isDec = i > 0 && items[i - 1].t === "c" && items[i - 1].s === ".";
+    if (isDec) { items.push({ t: "c", s: "÷" }); return; }   // after a decimal it just divides (0.5 then 2 gives 0.25)
+    if (i < items.length) { const n = toText(items.slice(i)); items.splice(i); items.push({ t: "f", n, d: "", at: "d" }); }
+    else items.push({ t: "f", n: "", d: "", at: "n" });
+  }
+  function press(k) {
+    if (k === "C") { items = []; fresh = false; last = null; draw(); return; }
+    if (k === "=") {
+      if (fresh || !items.length) return;
+      close();
+      if (items.some(it => it.t === "f" && (it.n === "" || it.d === ""))) { fresh = true; last = null; draw("Error", "Fill in both boxes of the fraction."); return; }
+      try { const s = CALC.show(CALC.evaluate(toText(items))); fresh = true; last = s.main; draw(s.main, s.more); }
+      catch (e) { fresh = true; last = null; draw("Error", "Check the sum, then try again."); }
+      return;
+    }
+    if (fresh) {                                   // after =, an operator carries on from the answer; anything else starts again
+      items = ("+−×÷%".includes(k) || k === "a/b") && last !== null && last !== "Error" ? fromText(last) : [];
+      fresh = false;
+    }
+    if (k === "⌫") {
+      const a = active();
+      if (a) { if (a[a.at]) a[a.at] = a[a.at].slice(0, -1); else if (a.at === "d") a.at = "n"; else items.pop(); }
+      else { const it = items[items.length - 1]; if (it && it.t === "f") it.at = "d"; else items.pop(); }
+      draw(); return;
+    }
+    if (k === "down") { const a = active(); if (a && a.at === "n") a.at = "d"; draw(); return; }
+    if (k === "up") { const a = active(); if (a && a.at === "d") a.at = "n"; draw(); return; }
+    if (k === "right") { close(); draw(); return; }
+    if (k === "a/b") { fracKey(); draw(); return; }
+    if (toText(items).length >= 60) return;
+    const a = active();
+    if (/^[0-9]$/.test(k)) { if (a) { if (a[a.at].length < 6) a[a.at] += k; } else items.push({ t: "c", s: k }); }
+    else if (k === ".") { if (!a) items.push({ t: "c", s: k }); }
+    else { close(); items.push({ t: "c", s: k }); }        // + − × ÷ ( ) % leave the fraction and carry on
+    draw();
+  }
   const KEYS = [["C", "fn", "Clear"], ["⌫", "fn", "Delete"], ["(", "op"], [")", "op"],
     ["7"], ["8"], ["9"], ["÷", "op", "Divide"],
     ["4"], ["5"], ["6"], ["×", "op", "Times"],
     ["1"], ["2"], ["3"], ["−", "op", "Minus"],
-    ["0"], ["."], ["a/b", "op", "Fraction bar"], ["+", "op", "Plus"],
+    ["0"], ["."], ["a/b", "op kfr", "Fraction"], ["+", "op", "Plus"],
     ["%", "op", "Percent"], ["=", "eq", "Equals"]];
   KEYS.forEach(([k, cls, label]) => {
-    const b = el("button", { type: "button", class: cls || "", text: k, "aria-label": label || k });
+    const b = el("button", { type: "button", class: cls || "", "aria-label": label || k, "data-k": k });
+    if (k === "a/b") b.appendChild(el("span", { class: "kfrac", "aria-hidden": "true" }, [el("i"), el("b"), el("i")]));
+    else b.textContent = k;
     b.addEventListener("click", () => press(k));
     keys.appendChild(b);
   });
-  function draw(res, more) {
-    $("calcExpr").textContent = fresh ? expr + " =" : expr;
-    $("calcRes").textContent = res !== undefined ? res : (expr || "0");
-    $("calcMore").textContent = more || "";
-  }
-  function press(k) {
-    if (k === "C") { expr = ""; fresh = false; lastRes = null; draw(); return; }
-    if (k === "⌫") { if (fresh) { fresh = false; expr = ""; } else expr = expr.slice(0, -1); draw(); return; }
-    if (k === "=") {
-      if (!expr) return;
-      try { const v = CALC.evaluate(expr), s = CALC.show(v); fresh = true; lastRes = s.main.replace("−", "−"); draw(s.main, s.more); }
-      catch (e) { fresh = true; lastRes = null; draw("Error", "Check the sum, then try again."); }
-      return;
-    }
-    const ch = k === "a/b" ? "/" : k;
-    if (fresh) {                                   // after =, an operator carries on from the answer; anything else starts again
-      expr = ("+−×÷%/".includes(ch) && lastRes !== null) ? lastRes : "";
-      fresh = false;
-    }
-    if (expr.length >= 60) return;
-    expr += ch; draw();
-  }
   const open = on => {
     pane.hidden = !on; btn.setAttribute("aria-expanded", String(on));
     if (on) pane.focus({ preventScroll: true }); else btn.focus({ preventScroll: true });
@@ -1769,11 +1828,13 @@ const CALC = (() => {
   // Typing goes into the calculator only while it is open and selected; answer boxes are not affected.
   pane.addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const map = { "*": "×", "x": "×", "X": "×", "-": "−", "+": "+", "/": "a/b", "(": "(", ")": ")", "%": "%", ".": ".", ",": ".", "=": "=", "Enter": "=", "Backspace": "⌫", "Delete": "C", "Escape": "C" };
+    if (e.key === "Tab" && !(active() && active().at === "n")) return;   // Tab moves between boxes only inside a fraction
+    const map = { "*": "×", "x": "×", "X": "×", "-": "−", "+": "+", "/": "a/b", "(": "(", ")": ")", "%": "%", ".": ".", ",": ".", "=": "=", "Enter": "=", "Backspace": "⌫", "Delete": "C", "Escape": "C", "ArrowDown": "down", "Tab": "down", "ArrowUp": "up", "ArrowRight": "right" };
     const k = /^[0-9]$/.test(e.key) ? e.key : map[e.key];
     if (!k) return;
     e.preventDefault(); e.stopPropagation(); press(k);
   });
+  window.__calc = { press, state: () => ({ items: JSON.parse(JSON.stringify(items)), fresh }) };   // used by tests
 })();
 
 /* ---------- Start the right page ---------- */
