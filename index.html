@@ -227,6 +227,37 @@ input.box.missing,.tslot.missing{background:var(--miss-soft)}
 .nav-hint.miss{color:var(--miss);font-weight:600}
 .ex code{font:600 1rem var(--f-body);background:var(--surface);border:1.5px solid var(--line);border-radius:8px;padding:2px 8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* on-screen calculator (bottom right on every part) */
+body.has-calc #app{padding-bottom:88px}
+.calc-btn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:30;font:600 1rem var(--f-body);border-radius:99px;padding:12px 20px;min-height:44px;border:1.5px solid var(--accent);background:var(--accent);color:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.2);cursor:pointer}
+.calc-btn[aria-expanded="true"]{background:var(--surface);color:var(--accent)}
+.calc{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + 60px);z-index:31;width:288px;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:12px;display:grid;gap:10px}
+.calc:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.calc-head{display:flex;align-items:center;justify-content:space-between;font-family:var(--f-display)}
+.calc-x{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 1.2rem var(--f-body);cursor:pointer;line-height:1}
+.calc-screen{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:right;min-height:84px;display:grid;align-content:end;gap:2px;overflow-wrap:anywhere}
+.calc-expr{font:500 .9rem var(--f-body);color:var(--muted);min-height:1.3em}
+.calc-res{font:600 1.6rem var(--f-math);color:var(--ink);font-variant-numeric:tabular-nums}
+.calc-more{font:500 1rem var(--f-math);color:var(--accent);min-height:1.2em}
+.calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.calc-keys button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:600 1.1rem var(--f-body);cursor:pointer;touch-action:manipulation}
+.calc-keys button.op{color:var(--accent);border-color:var(--accent)}
+.calc-keys button.fn{background:var(--paper)}
+.calc-keys button.eq{grid-column:span 3;background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.calc-keys button:active{transform:translateY(1px)}
+@media (max-width:560px){
+  .calc{left:0;right:0;bottom:0;width:auto;border-radius:16px 16px 0 0;padding:10px max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px))}
+  .calc-keys button{min-height:46px}
+}
+@media (max-height:520px) and (min-width:561px){
+  .calc{bottom:8px;gap:6px 10px;padding:8px 10px;width:min(520px,calc(100vw - 32px));grid-template-columns:170px 1fr;align-items:start}
+  .calc-head{grid-column:1/-1}
+  .calc-head{font-size:.9rem}.calc-x{width:30px;height:30px}
+  .calc-screen{min-height:54px;padding:4px 8px}.calc-res{font-size:1.25rem}.calc-expr,.calc-more{font-size:.85rem}
+  .calc-keys{gap:4px}.calc-keys button{min-height:32px;font-size:1rem}
+}
+.calc{max-height:calc(100vh - 16px);overflow:auto}
+@media print{.calc,.calc-btn{display:none!important}}
 /* inputs at 16px or more so phones don't zoom in when a box is tapped */
 @media (pointer:coarse){
   input.box,.tree input.box{font-size:16px}
@@ -384,7 +415,7 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
       <p class="muted">About 25 minutes. There are six short parts. At the end of each part, press <b>Check answers</b> and read the feedback before you move on.</p>
     </div>
     <div class="panel">
-      <div class="panel-head"><h2>Your details</h2><p class="muted">Type your name so your teacher gets your results. If someone in your class has the same first name, add the first letter of your surname (e.g. Ava R).</p></div>
+      <div class="panel-head"><h2>Your details</h2><p class="muted">Type your name so your teacher gets your results. If someone in your class has the same first name, add your surname initial, e.g. Sam B.</p></div>
       <form class="form" id="nameForm" autocomplete="off">
         <div class="field"><label for="fn">First name</label><input id="fn" required maxlength="40"></div>
         <div class="class-tag" id="classTag" hidden>Class: <span id="classShow"></span></div>
@@ -393,10 +424,11 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
       <ul class="parts-list" id="partsList"></ul>
       <div class="rules">
         <div class="key"><b>Drag and drop.</b> Drag a card onto a box. On a tablet or phone you can also tap a card, then tap the box. To move a card, drag it somewhere else or back to the tray.</div>
-        <div class="key"><b>Outcomes.</b> At the end of each branch is an outcome, written first pick then second pick. <span class="ex"><code>GO</code></span> means green then orange. All the outcomes together make the <b>sample space</b>.</div>
-        <div class="key"><b>End-of-branch probabilities.</b> Multiply along the branches. <b>Do not simplify these.</b> Example: <span class="fr"><span>8</span><span>10</span></span> × <span class="fr"><span>7</span><span>9</span></span> = <b>56/90</b>.</div>
-        <div class="key"><b>Final answers.</b> Add the end-of-branch probabilities you need and write the answer in the first box. If there is a second box, the answer can be simplified: write it in simplest form there. Example: <b>32/90</b> = <b>16/45</b>.</div>
-        <div class="key">Type fractions with a slash: <span class="ex"><code>7/9</code></span>. Where the question uses decimals, answer in decimals, for example <span class="ex"><code>0.21</code></span>.</div>
+        <div class="key"><b>Outcomes.</b> At the end of each branch is an outcome, written first pick then second pick. <span class="ex"><code>RB</code></span> means red then blue. All the outcomes together make the <b>sample space</b>.</div>
+        <div class="key"><b>End-of-branch probabilities.</b> Multiply along the branches. <b>Do not simplify these.</b> Example: <span class="fr"><span>5</span><span>8</span></span> × <span class="fr"><span>4</span><span>7</span></span> = <b>20/56</b>.</div>
+        <div class="key"><b>Final answers.</b> Add the end-of-branch probabilities you need and write the answer in the first box. If there is a second box, the answer can be simplified: write it in simplest form there. Example: <b>20/56</b> = <b>5/14</b>.</div>
+        <div class="key">Type fractions with a slash: <span class="ex"><code>3/8</code></span>. Where the question uses decimals, answer in decimals, for example <span class="ex"><code>0.35</code></span>.</div>
+        <div class="key"><b>Calculator.</b> You may use a calculator. Press <b>Calculator</b> (bottom right) to open it.</div>
       </div>
       <div class="nav"><span></span><button class="btn primary" id="startBtn" disabled>Start the task</button></div>
     </div>
@@ -421,6 +453,13 @@ td.pc.nd{color:var(--muted);font-style:italic;font-size:.9em}
       <button class="btn primary" id="nextBtn">Next part</button>
     </span>
     <span class="nav-hint" id="navHint"></span>
+  </div>
+
+  <button class="calc-btn" id="calcBtn" type="button" aria-expanded="false" aria-controls="calc" hidden>Calculator</button>
+  <div class="calc" id="calc" role="dialog" aria-label="Calculator" tabindex="-1" hidden>
+    <div class="calc-head"><b>Calculator</b><button type="button" class="calc-x" id="calcClose" aria-label="Close calculator">×</button></div>
+    <div class="calc-screen"><div class="calc-expr" id="calcExpr"></div><div class="calc-res" id="calcRes" aria-live="polite">0</div><div class="calc-more" id="calcMore"></div></div>
+    <div class="calc-keys" id="calcKeys"></div>
   </div>
 </main>
 
@@ -832,7 +871,8 @@ function renderTable() {
 
 $("dlBtn").addEventListener("click", () => {
   const rows = sortedRows();
-  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  // Text starting with = + - or @ gets a leading apostrophe so Excel never treats it as a formula.
+  const q = v => { let s = String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const header = ["Name", "Try", "Class"].concat(PART_NAMES.map((n, i) => "Part " + (i + 1) + " " + n + " (%)"), ["Overall (%)", "Status", "Time submitted"]);
   const lines = [header.map(q).join(",")];
   rows.forEach(r => {
@@ -1359,7 +1399,7 @@ function updateNav() {
   $("navHint").classList.toggle("miss", !checked[p] && nMiss > 0);
   $("nextBtn").disabled = !checked[p];
   $("nextBtn").textContent = endedEarly ? (ALL_PARTS.some(q => q > p && checked[q]) ? "Next part" : "Back to my scores") : p === NP ? "Go to submit page" : "Next part";
-  $("navHint").textContent = checked[p] ? "" : done ? "Press Check answers to see how you went." : nMiss ? (nMiss === 1 ? "1 answer is" : nMiss + " answers are") + " still empty. Look for the orange boxes." : "Answer every question in this part, then press Check answers.";
+  $("navHint").textContent = checked[p] ? "" : done ? "Press Check answers to see how you went." : nMiss ? "You missed some answers. Fill in the boxes flashing orange, then press Check answers again." : "Answer every question in this part, then press Check answers.";
 }
 function renderSteps() {
   const st = $("steps"); st.replaceChildren();
@@ -1434,6 +1474,7 @@ $("startBtn").addEventListener("click", () => {
   $("who").textContent = $("fn").value.trim() + " · " + studentClass();
   ["fn", "cl"].forEach(id => $(id).disabled = true);
   $("top").hidden = false; $("endBtn").hidden = false; showScreen("1"); tick(); setInterval(tick, 1000);
+  $("calcBtn").hidden = false; document.body.classList.add("has-calc");
   sendLive(); // name goes to the teacher's screen
 });
 function elapsed() { const s = Math.floor(((submitted ? endTime : Date.now()) - startTime) / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -1461,7 +1502,7 @@ function buildReview() {
     t.appendChild(el("tr", {}, [el("td", { text: p + ". " + PARTS[p - 1].name }), el("td", { class: "n", text: s + "/" + m }), el("td", { class: "n", text: pct(s, m) })]));
   }
   const [s, m] = totals();
-  t.appendChild(el("tr", { class: "total" }, [el("td", { text: "Total" }), el("td", { class: "n", text: m ? s + "/" + m : "not done" }), el("td", { class: "n", text: m ? pct(s, m) : "not done" })]));
+  t.appendChild(el("tr", { class: "total" }, [el("td", { text: "Overall" }), el("td", { class: "n", text: "" }), el("td", { class: "n", text: m ? pct(s, m) : "not done" })]));
 }
 $("submitBtn").addEventListener("click", () => {
   if (submitted || !allChecked()) return;
@@ -1605,6 +1646,135 @@ function updateSendStatus() {
     else { s.className = "save wait"; s.textContent = "Waiting for your teacher's screen. Keep this page open and your results will send automatically."; }
   }
 }
+
+/* ---------- Calculator ----------
+   Fractions stay exact: 8/10 × 7/9 = 56/90 (then "= 28/45"); fractions with the same bottom number add without
+   changing it (16/90 + 16/90 = 32/90); different bottom numbers use the lowest common one. Any decimal or % gives
+   a decimal answer. % turns the number before it into a decimal (25% = 0.25). */
+const CALC = (() => {
+  const big = x => BigInt(x);
+  const bgcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+  const lcm = (a, b) => a / bgcd(a, b) * b;
+  const R = (n, d, dec) => { if (d === 0n) throw new Error("div0"); if (d < 0n) { n = -n; d = -d; } return { n, d, dec: !!dec }; };
+  const fromDec = s => { const [i, f = ""] = s.split("."); return R(big((i || "0") + f), 10n ** big(f.length), f.length > 0); };
+  const ops = {
+    "+": (a, b) => a.d === b.d ? R(a.n + b.n, a.d, a.dec || b.dec) : (L => R(a.n * (L / a.d) + b.n * (L / b.d), L, a.dec || b.dec))(lcm(a.d, b.d)),
+    "−": (a, b) => ops["+"](a, R(-b.n, b.d, b.dec)),
+    "×": (a, b) => R(a.n * b.n, a.d * b.d, a.dec || b.dec),
+    "÷": (a, b) => { if (b.n === 0n) throw new Error("div0"); return R(a.n * b.d, a.d * b.n, a.dec || b.dec); }
+  };
+  // tokens: numbers like 12, 0.7, fraction 8/10 (whole numbers either side), operators, brackets, %
+  function tokens(s) {
+    const out = []; let i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (/[0-9.]/.test(c)) {
+        let j = i; while (j < s.length && /[0-9.]/.test(s[j])) j++;
+        let num = s.slice(i, j);
+        if ((num.match(/\./g) || []).length > 1 || num === ".") throw new Error("bad");
+        if (s[j] === "/") {
+          let k = j + 1; while (k < s.length && /[0-9.]/.test(s[k])) k++;
+          const den = s.slice(j + 1, k);
+          if (!den || (den.match(/\./g) || []).length > 1 || den === ".") throw new Error("bad");
+          const a = fromDec(num), b = fromDec(den);
+          if (!a.dec && !b.dec) out.push({ t: "num", v: R(a.n, b.n) });          // a true fraction, kept as typed
+          else out.push({ t: "num", v: ops["÷"](a, b) });                         // decimals either side: just divide
+          i = k; continue;
+        }
+        out.push({ t: "num", v: fromDec(num) }); i = j; continue;
+      }
+      if ("+−×÷()%".includes(c)) { out.push({ t: c }); i++; continue; }
+      if (c === "/") throw new Error("bad");
+      throw new Error("bad");
+    }
+    return out;
+  }
+  function evaluate(s) {
+    const tk = tokens(s); let p = 0;
+    const peek = () => tk[p] && tk[p].t;
+    function prim() {
+      if (peek() === "−") { p++; const v = prim(); return R(-v.n, v.d, v.dec); }
+      let v;
+      if (peek() === "num") v = tk[p++].v;
+      else if (peek() === "(") { p++; v = expr(); if (peek() !== ")") throw new Error("bad"); p++; }
+      else throw new Error("bad");
+      while (peek() === "%") { p++; v = R(v.n, v.d * 100n, true); }
+      return v;
+    }
+    function term() { let v = prim(); while (peek() === "×" || peek() === "÷") { const o = tk[p++].t; v = ops[o](v, prim()); } return v; }
+    function expr() { let v = term(); while (peek() === "+" || peek() === "−") { const o = tk[p++].t; v = ops[o](v, term()); } return v; }
+    const v = expr(); if (p !== tk.length) throw new Error("bad"); return v;
+  }
+  function decStr(v, places = 10) {
+    const neg = v.n < 0n, n = neg ? -v.n : v.n, scale = 10n ** big(places);
+    let q = (n * scale * 2n + v.d) / (2n * v.d);                     // rounded to `places` decimal places
+    let s = q.toString().padStart(places + 1, "0");
+    s = s.slice(0, -places) + "." + s.slice(-places);
+    s = s.replace(/\.?0+$/, "");
+    return (neg && s !== "0" ? "−" : "") + s;
+  }
+  function show(v) {
+    if (v.dec) return { main: decStr(v), more: "" };
+    if (v.d === 1n) return { main: (v.n < 0n ? "−" + (-v.n) : String(v.n)), more: "" };
+    const sign = v.n < 0n ? "−" : "", n = v.n < 0n ? -v.n : v.n, g = bgcd(n, v.d);
+    const main = sign + n + "/" + v.d;
+    if (g === 1n) return { main, more: "" };
+    const sn = n / g, sd = v.d / g;
+    return { main, more: "= " + sign + (sd === 1n ? String(sn) : sn + "/" + sd) };
+  }
+  return { evaluate, show };
+})();
+(() => {
+  const btn = $("calcBtn"), pane = $("calc"), keys = $("calcKeys");
+  let expr = "", fresh = false, lastRes = null;
+  const KEYS = [["C", "fn", "Clear"], ["⌫", "fn", "Delete"], ["(", "op"], [")", "op"],
+    ["7"], ["8"], ["9"], ["÷", "op", "Divide"],
+    ["4"], ["5"], ["6"], ["×", "op", "Times"],
+    ["1"], ["2"], ["3"], ["−", "op", "Minus"],
+    ["0"], ["."], ["a/b", "op", "Fraction bar"], ["+", "op", "Plus"],
+    ["%", "op", "Percent"], ["=", "eq", "Equals"]];
+  KEYS.forEach(([k, cls, label]) => {
+    const b = el("button", { type: "button", class: cls || "", text: k, "aria-label": label || k });
+    b.addEventListener("click", () => press(k));
+    keys.appendChild(b);
+  });
+  function draw(res, more) {
+    $("calcExpr").textContent = fresh ? expr + " =" : expr;
+    $("calcRes").textContent = res !== undefined ? res : (expr || "0");
+    $("calcMore").textContent = more || "";
+  }
+  function press(k) {
+    if (k === "C") { expr = ""; fresh = false; lastRes = null; draw(); return; }
+    if (k === "⌫") { if (fresh) { fresh = false; expr = ""; } else expr = expr.slice(0, -1); draw(); return; }
+    if (k === "=") {
+      if (!expr) return;
+      try { const v = CALC.evaluate(expr), s = CALC.show(v); fresh = true; lastRes = s.main.replace("−", "−"); draw(s.main, s.more); }
+      catch (e) { fresh = true; lastRes = null; draw("Error", "Check the sum, then try again."); }
+      return;
+    }
+    const ch = k === "a/b" ? "/" : k;
+    if (fresh) {                                   // after =, an operator carries on from the answer; anything else starts again
+      expr = ("+−×÷%/".includes(ch) && lastRes !== null) ? lastRes : "";
+      fresh = false;
+    }
+    if (expr.length >= 60) return;
+    expr += ch; draw();
+  }
+  const open = on => {
+    pane.hidden = !on; btn.setAttribute("aria-expanded", String(on));
+    if (on) pane.focus({ preventScroll: true }); else btn.focus({ preventScroll: true });
+  };
+  btn.addEventListener("click", () => open(pane.hidden));
+  $("calcClose").addEventListener("click", () => open(false));
+  // Typing goes into the calculator only while it is open and selected; answer boxes are not affected.
+  pane.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const map = { "*": "×", "x": "×", "X": "×", "-": "−", "+": "+", "/": "a/b", "(": "(", ")": ")", "%": "%", ".": ".", ",": ".", "=": "=", "Enter": "=", "Backspace": "⌫", "Delete": "C", "Escape": "C" };
+    const k = /^[0-9]$/.test(e.key) ? e.key : map[e.key];
+    if (!k) return;
+    e.preventDefault(); e.stopPropagation(); press(k);
+  });
+})();
 
 /* ---------- Start the right page ---------- */
 if (MODE === "teacher") {
